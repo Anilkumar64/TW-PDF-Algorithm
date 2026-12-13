@@ -291,7 +291,7 @@ def test_two_missing_commas(client):
 
 
 def test_unquoted_pan_and_unterminated_alternate_id_type(client):
-    raw = (Path(__file__).parents[1] / "examples/tw-digital-application.json").read_text()
+    raw = (Path(__file__).parent / "fixtures/tw-digital-application.json").read_text()
     raw = raw.replace('"panAvailable": false', '"panAvailable": true')
     raw = raw.replace('"panNumber": null', '"panNumber": ABCD123455')
     raw = raw.replace('"alternateIdType": "Passport"', '"alternateIdType": "assport')
