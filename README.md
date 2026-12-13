@@ -1,72 +1,282 @@
 # Two-wheeler PDF service
 
-A FastAPI service that generates a Key Facts Statement (KFS) or a Digital Application Form from a Salesforce JSON payload. Generation is synchronous. Salesforce receives PDF bytes or a Base64 JSON response in the original call. Each Gunicorn worker handles one generation at a time.
+Salesforce sends a loan application or Key Facts Statement (KFS) as JSON. This Python service selects a regional PDF template, places the supplied values, verifies the result and returns the document in the same HTTP request. In production, the service commits a signed audit event before releasing the PDF.
 
-## Documents and languages
+**Two choices control the output.** The JSON identifies the document and applicants. The URL selects the language and whether the caller receives PDF bytes or Base64 JSON.
 
-- **KFS** uses `metadata.documentType = "TWO_WHEELER_LOAN_KFS"`. The service fills disclosures and paginates the supplied repayment schedule. [Example KFS payload](tests/fixtures/kfs.json)
-- **Digital Application Form** uses `requestMetadata.formType = "DIGITAL_APPLICATION_FORM"`. Set `requestMetadata.hasCoApplicant` to the JSON boolean `false` for an applicant-only form, or `true` and supply the `coApplicant` details for a joint form. [Example application payload](tests/fixtures/application-full.json)
-
-Both documents have Assamese, Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Tamil, and Telugu templates. KFS supports these ten regional languages exclusively. Use the authenticated `/ready` endpoint to see which editions are available in a running deployment.
+[Run locally](#run-locally) · [API contract](#api-contract) · [Trace a request](#trace-a-request) · [Change a field](#change-a-field) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Tests](#tests) · [Deployment](#deployment)
 
 ## Run locally
 
-Use Linux, Python 3.12, and a shell in the directory containing `server.py`. From the full integration checkout, run `cd python` first. These commands start a loopback server with an ephemeral API key and auditing disabled for the local example.
+Use Linux, Python 3.12, Bash and curl 7.76 or newer. Run every command from the directory containing [server.py](server.py). In the full integration checkout, enter `python/` first. If you cloned the Python repository by itself, start at its root.
+
+### 1. Install the runtime
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --require-hashes -r requirements.lock
+python -m pip check
+```
+
+If the project already has a Python 3.12 virtual environment, activate it and check `python -V` before installing. The Linux dependency lock targets the version in [.python-version](.python-version).
+
+### 2. Start a private development server
+
+Use a fresh shell with no production settings. This example ignores local dotenv files, generates a temporary API key, binds to loopback and disables audit persistence and mandatory approval receipts for this local run. Keep the same shell for the requests below.
+
+```bash
+export PYTHON_DOTENV_DISABLED=1 APP_ENV=development
 export PDF_API_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-export APP_ENV=development PDF_AUDIT_ENABLED=0 REQUIRE_TEMPLATE_APPROVAL=0
-export HOST=127.0.0.1 PORT=8000
-python server.py &
+export PDF_AUDIT_ENABLED=0 REQUIRE_TEMPLATE_APPROVAL=0
+export HOST=127.0.0.1 PORT=8000 WEB_CONCURRENCY=1
+unset HEALTH_PORT
+BASE="http://$HOST:$PORT"
+OUT=$(mktemp -d)
+python server.py >"$OUT/server.log" 2>&1 &
 PDF_SERVER_PID=$!
+echo "Local output directory: $OUT"
 ```
 
-Wait for startup, then run the examples below **in the same shell** so curl uses the same key. Stop this instance with `kill "$PDF_SERVER_PID"`. For repeat use, supply your settings through a private `.env` file or the deployment environment. The launcher gives exported variables precedence.
-
-## Generate a PDF
+Wait for startup, then check both routes. If the connection fails, read `tail -n 30 "$OUT/server.log"`.
 
 ```bash
-curl --fail --silent --show-error http://127.0.0.1:8000/health
-curl --fail --silent --show-error -H "X-API-Key: $PDF_API_KEY" \
-  http://127.0.0.1:8000/ready
-
-curl --fail --silent --show-error \
-  -H "X-API-Key: $PDF_API_KEY" -H 'Content-Type: application/json' \
-  --data-binary @tests/fixtures/kfs.json \
-  'http://127.0.0.1:8000/generate-pdf?language=hindi' \
-  --output kfs-hindi.pdf
+curl -fsS "$BASE/health"
+curl -fsS -H "X-API-Key: $PDF_API_KEY" "$BASE/ready" -o "$OUT/ready.json"
 ```
 
-For an application form, use `tests/fixtures/application-full.json`, select `language=hindi`, and save the response as `application-hindi.pdf`. If the payload also specifies a language, it must agree with the query parameter.
+A healthy response looks like `{"status":"UP","reasons":[]}`. The saved `ready.json` lists the available templates and mappings. A browser visit to `/` returns 404 because the service has no home page.
 
-**Postman:** Use the same POST URL, set `X-API-Key` to the service key, select **Body → raw → JSON**, and paste the fixture. Save the successful response to a PDF. For a printable JSON response, use `POST /generate-pdf-base64`. It returns `pdfBase64`, `fileName`, `pageCount`, and `sizeBytes` alongside the request metadata.
+### 3. Generate all three document variants
 
-PDF downloads and Base64 responses use the same filename. An application uses its case ID when filename-safe, then the Salesforce record ID or request ID as a fallback. A KFS uses the record ID or request ID. Examples include `TW-621001_Application_Applicant_Hindi.pdf`, `TW-621001_Application_Joint_Telugu.pdf`, and `TEST-KFS-1_KFS_Hindi.pdf`.
-
-## Health, errors, and audit
-
-- `GET /health` is public. HTTP 200 means ready. HTTP 503 includes reason codes. Authenticated `GET /ready` adds per-document and per-language details.
-- Generation errors return JSON with `requestId`, `errorCode`, and `message`. JSON syntax errors report a one-based line and column. A missing value after a recognized field name also reports the field path, expected value, and what the parser encountered. HTTP 422 responses include an `errors` array of messages and a matching `errorDetails` array for Salesforce. Each detail includes `field` (a field path), `code`, `message`, `line` and `column`. Positions are one-based and are null for schema checks. A document-level error can have a null field. For example, an unquoted PAN has code `UNQUOTED_VALUE` and a string missing its closing quote has code `UNTERMINATED_STRING`. `message` retains the first diagnostic for existing clients. The validator collects independent schema errors and can continue past missing member values, missing commas between object fields, or Python-style literals for diagnostics only. A broken structure or a failed prerequisite can prevent later checks. Repayment row indexes start at zero. For a busy worker, honor the `Retry-After` header. Generation errors include `traceId` in the JSON body. It matches the `X-Trace-Id` header and the audit event for that attempt. Successful binary and Base64 responses include `X-Template-SHA256` and `X-Mapping-SHA256` for the files used to render the document. Startup configuration errors log the setting and its requirement without exposing its value.
-- For production auditing, set `PDF_AUDIT_ENABLED=1`, supply a separate `PDF_AUDIT_HMAC_KEY` of at least 32 bytes, and set `PDF_AUDIT_DB_URL` to a reachable PostgreSQL connection URL. Successful generation commits its audit record before sending the PDF. Successful Digital Application events include `application_variant` (`applicant_only` or `with_co_applicant`) inside the signed JSON event. Historical events may omit it.
-- For a rejected `FIELD_OVERFLOW`, read `errorDetails[].field`, `.page` (one-based PDF page) and `.language`. Repayment cell paths include the zero-based schedule row index.
-- Default limits are 1 MiB per request, 1 MiB per generated PDF, and 120 KFS instalments. Worker, timeout, retention, and template-approval settings are documented in the [deployment guide](DEPLOYMENT.md).
-
-## Code and tests
-
-Requests enter through [main.py](main.py). The [API layer](api/) handles authentication, validation, generation responses, and auditing. [Salesforce adapters](adapters/) translate the two payload shapes. The [document router](services/document_router.py) selects the renderer and application variant. [Templates](templates/) and [field maps](config/) are paired by document, variant, and language. Shared KFS terms and field mappings live in [kfs_product.json](config/kfs_product.json).
-
-Run the service tests from the same activated environment:
+This Bash function sends the exact fixture file as the POST body. Its arguments are the fixture name, route, language and local output filename.
 
 ```bash
-python -m pip install pytest httpx
-python -m pytest -q tests
+generate() {
+  curl --fail-with-body --silent --show-error \
+    -H "X-API-Key: $PDF_API_KEY" -H 'Content-Type: application/json' \
+    --data-binary "@tests/fixtures/$1.json" \
+    "$BASE/$2?language=$3" -o "$OUT/$4"
+}
+generate kfs generate-pdf telugu kfs.pdf
+generate tw-digital-application generate-pdf hindi applicant.pdf
+generate application-full generate-pdf-base64 hindi joint.json
 ```
 
-The tests generate PDFs from synthetic payloads and inspect their contents. Set `TEST_POSTGRES_URL` to a disposable database to exercise PostgreSQL auditing. The separate process-level health stress suite has additional prerequisites in the [deployment guide](DEPLOYMENT.md).
+On HTTP errors, curl prints an error and saves the JSON response at the requested path. Check that each call succeeded before opening a file. Decode the joint application and open all three PDFs with PyMuPDF to check page counts.
 
-## AWS deployment status
+```bash
+python - "$OUT" <<'PY'
+import base64
+import json
+import sys
+from pathlib import Path
+import pymupdf
 
-AWS Lambda is the target. The current [Dockerfile](Dockerfile) starts Gunicorn through [server.py](server.py). A Lambda invocation adapter, AWS deployment definition, and a verified API Gateway callout from Salesforce are still pending.
+folder = Path(sys.argv[1])
+result = json.loads((folder / "joint.json").read_bytes())
+assert result["status"] == "SUCCESS", result.get("errorCode")
+pdf = base64.b64decode(result["pdfBase64"], validate=True)
+assert len(pdf) == result["sizeBytes"]
+(folder / "joint.pdf").write_bytes(pdf)
+for name in ("kfs.pdf", "applicant.pdf", "joint.pdf"):
+    with pymupdf.open(folder / name) as doc:
+        print(name, doc.page_count, "pages")
+        if name == "joint.pdf":
+            assert doc.page_count == result["pageCount"]
+PY
+```
+
+These fixtures produced 6, 4 and 4 pages respectively in a local run. KFS page count can change with the repayment schedule. Stop the server when finished. The files remain in `$OUT`.
+
+```bash
+kill "$PDF_SERVER_PID"
+wait "$PDF_SERVER_PID"
+unset PDF_API_KEY
+```
+
+## API contract
+
+| Method and path | Authentication | Response |
+|---|---|---|
+| `GET /health` | Public | Cached dependency status and reasons. HTTP 200 for UP, 503 for DOWN. |
+| `GET /ready` | `X-API-Key` | Status plus release, audit flag, document availability and resource details. |
+| `POST /generate-pdf?language=hindi` | `X-API-Key` | PDF bytes with `Content-Type: application/pdf` and an attachment filename. |
+| `POST /generate-pdf-base64?language=hindi` | `X-API-Key` | JSON containing the same kind of PDF encoded as Base64. |
+
+For Salesforce or Postman, send `Content-Type: application/json` and the service key in `X-API-Key`. Use **Body → raw → JSON** in Postman and paste a complete fixture. Save a successful binary response to a file. For the JSON route, decode `pdfBase64` once.
+
+### Choose a document
+
+| Output | Salesforce selector | Complete request body |
+|---|---|---|
+| KFS | `metadata.documentType = "TWO_WHEELER_LOAN_KFS"` | [kfs.json](tests/fixtures/kfs.json) |
+| Applicant only | `requestMetadata.formType = "DIGITAL_APPLICATION_FORM"` and `requestMetadata.hasCoApplicant = false` | [tw-digital-application.json](tests/fixtures/tw-digital-application.json) |
+| Applicant and one co-applicant | Same form type, `requestMetadata.hasCoApplicant = true` and populated `coApplicant` | [application-full.json](tests/fixtures/application-full.json) uses automatic selection |
+
+**Send an explicit JSON boolean for new application requests.** With `true`, supply the co-applicant details and name under `coApplicant.applicant`. With `false`, the service ignores the co-applicant section. If the flag is absent, the router checks the mapped co-applicant values. This is why the joint example works without a flag. A top-level `hasCoApplicant`, `null` or the string `"false"` is invalid in a Salesforce application.
+
+### Choose a language
+
+The current templates cover **Assamese, Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Tamil and Telugu**. Use lowercase names such as `?language=odia`. KFS accepts only these ten. The application model recognizes English, but this checkout has no English application template.
+
+For Salesforce requests, the adapter also reads top-level `language`, the envelope's `language` and, for KFS, `metadata.PreferredLanguage`. All supplied non-null choices must agree after trimming and lowercasing. Omit unused language keys. Check `documentTypes.TW_KFS.availability` in `/ready` for KFS. Under `TW_APPLICATION_FORM`, use `availability` for joint forms and `applicantOnlyAvailability` for individual forms.
+
+The API also accepts a flat internal request with `formType`, `language` and `data` in the body. The query-language adapter applies to Salesforce envelopes. Keep the two formats separate.
+
+### Read the result
+
+- Both successful routes include `X-Trace-Id`, `X-Template-SHA256` and `X-Mapping-SHA256`. Save the trace ID to investigate an individual attempt. The hashes identify the PDF master and field map used.
+- The JSON route returns `status`, `requestId`, `language`, `fileName`, `mimeType`, `pageCount`, `processingMs`, `sizeBytes`, `unmappedFields` and `pdfBase64`. Size refers to decoded bytes. Unmapped fields concern normalized keys, so an empty list cannot prove every raw Salesforce field was printed.
+- Filenames use a safe application case ID when available, then the record ID or request ID. KFS uses the record ID or request ID. Examples include `TW-621001_Application_Joint_Hindi.pdf` and `TEST-KFS-1_KFS_Telugu.pdf`. Use the returned filename instead of rebuilding it from the request ID.
+- An optional `X-Request-Id` header accepts 1–100 letters, digits, dots, underscores or hyphens. It supplies audit correlation. Each attempt gets its own trace ID, and repeating a request can generate another document.
+
+## Trace a request
+
+Start in [main.py](main.py) for the routes and [api/generation.py](api/generation.py) for the sequence shared by both POST handlers.
+
+```mermaid
+flowchart TD
+    A[Salesforce JSON] --> B[Authenticate and acquire worker slot]
+    B --> C[Read bounded body and parse JSON]
+    C --> D[Map Salesforce fields and validate request]
+    D --> E{Document router}
+    E -->|Application| F[Choose individual or joint template]
+    E -->|KFS| G[Fill disclosures and paginate instalments]
+    F --> H[Place fields, ticks and photos]
+    H --> I[Verify generated PDF]
+    G --> I
+    I --> J[Prepare binary or JSON response]
+    J --> K[Commit signed audit event in production]
+    K -->|Acknowledged| L[Return document]
+    K -->|Failed| M[Withhold PDF and report error]
+```
+
+| Step | Where to read | Responsibility |
+|---|---|---|
+| Startup | [server.py](server.py), [api/lifecycle.py](api/lifecycle.py) | Launch Gunicorn with Uvicorn workers, validate settings, open the audit sink, preload templates and start health refresh. |
+| Request | [api/validation.py](api/validation.py), [api/json_diagnostics.py](api/json_diagnostics.py) | Bound the input, locate JSON errors, dispatch normalization and apply Pydantic models. Recovered malformed JSON is used only for diagnostics. |
+| Mapping | [Salesforce dispatcher](adapters/salesforce_payload.py), [application adapter](adapters/salesforce_application.py), [KFS adapter](adapters/salesforce_kfs.py) | Translate nested Salesforce paths into internal fields and reject ambiguous envelopes. |
+| Models | [Application and responses](models/schemas.py), [KFS](models/kfs_schema.py) | Define request types, identifiers, amounts, dates, schedule rows and response fields. |
+| Selection | [Document router](services/document_router.py), [template manager](services/template_manager.py) | Resolve the document, language and variant to a checked template and matching layout. |
+| Application | [PDF filler](services/pdf_filler.py), [application layout](services/application_layout.py), [script rendering](services/application_script.py) | Use PyMuPDF for PDF placement, regional text handling and marks. Prepare photos with Pillow. |
+| KFS | [KFS filler](services/kfs_filler.py), [table generator](services/table_generator.py), [product configuration](config/kfs_product.json) | Populate disclosures, construct schedule tables with ReportLab and compose continuation pages with PyMuPDF. |
+| Verification | [PDF validator](services/pdf_validator.py) | Reopen the bytes and check limits, page structure, recorded placements, preserved content and applicable schedule geometry. |
+| Delivery | [Generation pipeline](api/generation.py), [audit sink](services/audit.py) | Prepare the response, sign and persist the outcome when enabled, then release the generation slot. |
+
+## Change a field
+
+**Example — an applicant's name appears in the wrong place.** Salesforce sends `applicant.fullName`. The application adapter maps that path to `applicant_name`, falling back to the name components. The selected language's `*_fields.json` tells the filler where to draw it. JSON key order is irrelevant. Nesting and spelling determine which value the adapter reads.
+
+1. **Wrong value or missing data** — Compare the fixture with the adapter and model. For example, `applicant.identityDetails.panAvailable = false` suppresses a supplied PAN. A missing field may print `NA`, stay blank or cause rejection according to the field's null policy.
+2. **Correct value, wrong position** — Find the exact edition under [templates/](templates/) and its matching layout under [config/](config/). Inspect the field source, page, rectangle, alignment and font limits. Check the other application variant separately.
+3. **Wrong schedule or disclosure** — Trace `repaymentSchedule.installments` through the KFS adapter, [shared product settings](core/kfs_product.py) and table generator. Preserve supplied financial values and row order. Conflicting aliases and disclosures incompatible with the printed document can be rejected. The renderer does not underwrite the loan.
+4. **Changed master or mapping** — Validate the pair and review the rendered result. A changed master needs a matching `template_sha256` in its map. An approval receipt binds both hashes to a reviewer and a timezone-aware expiry. Obtain fresh review when either file changes.
+5. **Verify** — Run the relevant tests below, generate a PDF for the affected edition, compare it with the input and inspect the page visually. Automated checks cannot establish the correctness of regional wording.
+
+The same relative folders appear under `templates/` and `config/`. For example, the Telugu KFS pair is [the blank PDF](templates/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu.pdf) and [its field map](config/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu_fields.json). Application files live under `TW_Digital_Application_Form/` in separate `with Applicant` and `with Co-Applicant` subfolders. [TemplateManager.paths](services/template_manager.py) defines the exact filenames.
+
+## Configuration
+
+[.env.example](.env.example) lists the settings without secrets. The standalone launcher loads `.env` unless disabled. Exported variables take precedence. Keep local credentials in an ignored, owner-only file. Supply deployment secrets through the hosting environment. Use a fresh shell after the quickstart so its development overrides cannot carry over.
+
+### Startup and audit
+
+| Setting | Meaning |
+|---|---|
+| `APP_ENV` | Defaults to `production`. Use `development` only for local work. |
+| `PDF_API_KEY` | Shared API key. Use printable ASCII with no surrounding whitespace. |
+| `PDF_AUDIT_ENABLED` | Must be `1` in production. Defaults to `0` in development. |
+| `PDF_AUDIT_HMAC_KEY`, `PDF_AUDIT_KEY_ID` | Production signing key must be at least 32 bytes and different from the API key. The key ID defaults to `v1`. |
+| `PDF_AUDIT_DB_URL` or `PDF_AUDIT_DB` | Choose a PostgreSQL URL or writable SQLite file path. Production requires a database. PostgreSQL takes precedence if both are set. |
+| `PDF_AUDIT_RETENTION_DAYS` | Defaults to 90. Initialization removes older records. Point tests only at disposable databases. |
+| `REQUIRE_TEMPLATE_APPROVAL` | Defaults to `0`. Set to `1` to require matching `*_approval.json` receipts. Present receipts are checked even when optional. |
+| `PDF_SERVICE_RELEASE` | Release identifier in health and audit data. Falls back to `RENDER_GIT_COMMIT`, then the application version. |
+
+The `pdf_audit` table stores a trace ID, timestamp and signed event. An event can include the document type, application variant, language, resource hashes, timings, output size, page count and result. Check one attempt using its `X-Trace-Id` in PostgreSQL.
+
+```sql
+SELECT "timestamp", event::jsonb->>'outcome' AS outcome,
+       event::jsonb->>'form_type' AS document,
+       event::jsonb->>'language' AS language,
+       event::jsonb->>'error_code' AS error_code
+FROM pdf_audit
+WHERE trace_id = 'replace-with-trace-id';
+```
+
+An audit failure withholds the PDF. If a commit succeeds but its acknowledgement is lost, the database can contain a success record while the caller receives an error. Check the caller's result alongside the trace before retrying. Health changes are emitted as structured `health_state` logs separately from generation events.
+
+### Runtime limits
+
+| Setting | Default | Effect |
+|---|---:|---|
+| `HOST`, `PORT` | `0.0.0.0`, `8000` | Standalone bind address. The example environment uses loopback. |
+| `WEB_CONCURRENCY` | 1 | Gunicorn workers. Each worker admits one PDF generation at a time. |
+| `MAX_REQUESTS`, `MAX_REQUESTS_JITTER` | 500, 50 | Worker recycling threshold and random spread. |
+| `GENERATION_TIMEOUT_SECONDS` | 30 | Generation watchdog deadline. If exceeded, the worker exits and the connection may close without a JSON error. |
+| `GRACEFUL_SHUTDOWN_SECONDS` | 45 | Gunicorn drain window. |
+| `MAX_REQUEST_BYTES`, `MAX_PDF_BYTES` | 1,048,576 each | Limits the input body and decoded PDF independently. Base64 JSON requires more space on the wire. |
+| `MAX_DATA_KEYS`, `MAX_KFS_ROWS` | 500, 120 | Normalized field count and maximum repayment rows. |
+| `HEALTH_REFRESH_SECONDS` | 5 | Per-worker dependency polling interval, from 0.1 to 60 seconds. |
+| `HEALTH_PORT` | Unset | Optional Linux listener for aggregate `/health`. Docker uses 8001. |
+| `PDF_AUDIT_PROBE_TIMEOUT_MS` | 350 | Client deadline for the PostgreSQL health probe. |
+
+### What health means
+
+The main port reports a worker's cached dependency status. [Health](services/health.py) combines resource availability, audit checks, freshness and lifecycle signals. [The optional listener](services/health_listener.py) aggregates worker heartbeats under [Gunicorn supervision](services/health_supervisor.py). A snapshot can expire after three refresh intervals. Use the application port for authenticated `/ready`.
+
+An UP response cannot reserve a generation slot. A busy worker can reject a POST while health remains UP. Conversely, a dependency outage can produce DOWN while the process is still responding. Account for polling delay when monitoring transitions.
+
+## Troubleshooting
+
+For a failed generation, capture the HTTP status, `errorCode`, `requestId` and `traceId`. The trace matches `X-Trace-Id`. Avoid sharing credentials, full borrower payloads or document bodies in tickets.
+
+| Symptom | First check |
+|---|---|
+| Worker fails to boot | Read the first `CONFIG_INVALID` log. Check the environment, independent keys and audit settings before changing ports. |
+| 401 `AUTHENTICATION_FAILED` | Confirm the caller sends the correct `X-API-Key` for this environment. |
+| 409 `MAPPING_NOT_VERIFIED` | Inspect the exact variant in `/ready`. Compare the master, map, receipt hashes and expiry. |
+| 413 `REQUEST_TOO_LARGE` | Check request bytes, photo size and normalized field limits. |
+| 422 `UNSUPPORTED_LANGUAGE` | Check for a missing language, conflicting choices or an unsupported edition. |
+| 422 `INVALID_REQUEST` | Read all entries in `errorDetails`. Confirm JSON types, nesting and the document selector. |
+| 422 `FIELD_OVERFLOW` | Inspect the reported field, page and language against the corresponding mapping. |
+| 503 `SERVICE_BUSY` | Respect `Retry-After` and use bounded retries. |
+| 503 on a health route | Read `reasons`. Inspect template availability, audit connectivity and the age of worker heartbeats. |
+| 500 `AUDIT_WRITE_FAILED` | Check database reachability, write permissions, space and contention. Reconcile the trace before retrying. |
+| 500 `PDF_VALIDATION_FAILED` | Reproduce with synthetic input and the same template and mapping hashes. Check output size and layout. |
+
+For HTTP 422, `message` carries the first diagnostic. `errors` contains readable messages and `errorDetails` contains structured entries. JSON line and column numbers and PDF pages start at **1**. Schedule row indexes start at **0**. Schema errors can have null positions. A broken JSON structure can prevent the parser from identifying later errors.
+
+## Tests
+
+Use a clean development shell with the virtual environment activated. Install both locks for the test suite. The production runtime needs only the runtime lock.
+
+```bash
+python -m pip install --require-hashes -r requirements.lock -r requirements-ci.lock
+python -m pip check
+ruff check .
+python -m pytest -q -rs tests
+```
+
+| If you changed… | Start with… |
+|---|---|
+| Salesforce fields or financial handling | [Field resolution](tests/test_field_resolution.py), [financial contract](tests/test_financial_contract.py), [KFS pass-through](tests/test_kfs_passthrough.py) |
+| Templates, layout or pagination | [Document geometry](tests/test_document_geometry.py), [KFS cycle layout](tests/test_kfs_cycle_layout.py), [document privacy](tests/test_document_privacy.py) |
+| Routes, audit or filenames | [Contract](tests/test_contract.py), [service](tests/test_service.py), [response policy](tests/test_response_policy.py) |
+| Hosting or health | [Lambda handler](tests/test_lambda_handler.py), [listener recovery](tests/test_listener_recovery.py), [refresh cadence](tests/test_refresh_cadence.py) |
+
+[The test fixtures](tests/conftest.py) create temporary approval receipts and isolated audit storage. Those receipts apply only to tests. Set `TEST_POSTGRES_URL` to a **disposable database** for the PostgreSQL case. The full Linux process matrix runs separately in a disposable checkout as a regular user with Go, PostgreSQL server tools and private mount namespace support.
+
+```bash
+python -B scripts/health_stress.py --output /tmp/pdf-health-evidence
+```
+
+The 0.5-second test profile allows 2 seconds to detect a dependency failure and 0.5 seconds to recover. The runner also reports previous cached states during transitions and exits nonzero if the stricter immediate check fails. Read both the pytest outcome and `results.md`. These bounds apply only to that test profile.
+
+When changing dependencies, edit [requirements.in](requirements.in) or [requirements-ci.in](requirements-ci.in) and regenerate the Linux locks using their header commands. Run the [CI checks](.github/workflows/service.yml) before release.
+
+## Deployment
+
+**Linux server or container.** Start with `python server.py`. Gunicorn manages Uvicorn workers and replaces exited workers. [Dockerfile](Dockerfile) packages this target, installs the runtime lock and starts as a non-root user. Supply production settings at runtime. Mount durable writable storage if using SQLite. Qualify database contention at the intended concurrency and check each required edition in `/ready` before routing traffic.
+
+**AWS Lambda.** The [Lambda entry point](lambda_handler.py) is `lambda_handler.handler`. Package the Python modules, compatible Linux dependencies, templates, configuration and fonts together. Forward the four routes through API Gateway HTTP API proxy events in payload format 2.0. Mangum adapts each event to the same FastAPI routes, caches initialization across warm invocations and refreshes health on invocation when due. Use durable external audit storage and check the end-to-end deadline and binary response handling. The Gunicorn Dockerfile is a separate deployment target. Local adapter tests do not verify a hosted AWS deployment.
