@@ -15,6 +15,7 @@ from services.template_manager import TemplateManager
 
 @pytest.fixture(scope="session")
 def approved_root(tmp_path_factory):
+    """Create temporary approval receipts matching the test templates and field maps."""
     root = tmp_path_factory.mktemp("approved")
     base = Path(main.__file__).parent
     for sub in ("config", "templates"):
@@ -35,6 +36,7 @@ def approved_root(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def client(tmp_path_factory, approved_root):
+    """Run the API with synthetic credentials, approved templates and an isolated audit database."""
     with pytest.MonkeyPatch.context() as env:
         env.setenv("PDF_AUDIT_ENABLED", "1")
         env.setenv("APP_ENV", "production")

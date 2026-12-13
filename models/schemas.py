@@ -49,6 +49,7 @@ class GeneratePdfRequest(BaseModel):
     @field_validator("language", mode="before")
     @classmethod
     def lower_language(cls, v):
+        """Normalize the application language before template selection."""
         return v.strip().lower() if isinstance(v, str) else v
 
 

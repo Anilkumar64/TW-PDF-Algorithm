@@ -25,6 +25,7 @@ NAMES = dict(
 
 
 def payload(kind, language):
+    """Load a fresh document fixture for the requested language and applicant variant."""
     folder = Path(__file__).parent / "fixtures"
     body = json.loads(
         (
@@ -49,6 +50,7 @@ def payload(kind, language):
     ],
 )
 def test_golden(client, kind, lang):
+    """Check representative generated documents against their expected PDF content."""
     res = client.post(
         "/generate-pdf", params={"language": lang}, json=payload(kind, lang)
     )
@@ -93,6 +95,7 @@ def test_golden(client, kind, lang):
 
 @pytest.mark.parametrize("lang", NAMES)
 def test_signed_kfs_values(client, lang):
+    """Verify that negative KFS values retain their signs in the printed document."""
     body = payload("kfs", lang)
     body["loanDetails"]["interestRate"] = -12
     fees = body["feeAndCharges"]
@@ -113,6 +116,7 @@ def test_signed_kfs_values(client, lang):
 
 @pytest.mark.parametrize("kind,primary_flag", [("single", False), ("joint", False), ("joint", True)])
 def test_pan_availability_in_pdf(client, kind, primary_flag):
+    """Check PAN visibility against each party's availability flag."""
     from services.template_manager import TemplateManager
 
     body = payload(kind, "hindi")
@@ -142,6 +146,7 @@ def test_pan_availability_in_pdf(client, kind, primary_flag):
 @pytest.mark.parametrize("lang", NAMES)
 @pytest.mark.parametrize("primary,joint", [(True, False), (False, True), (None, "missing")])
 def test_only_disability_answer_is_printed(client, lang, primary, joint):
+    """Verify that only the disability answer is marked and supporting details stay blank."""
     from services.template_manager import TemplateManager
 
     body = payload("joint", lang)
@@ -166,6 +171,7 @@ def test_only_disability_answer_is_printed(client, lang, primary, joint):
             added = [s for s in doc[page].get_texttrace() if s["seqno"] >= first_overlay]
 
             def at(x, y):
+                """Collect newly drawn characters at the specified checkbox coordinates."""
                 return [chr(c[0]) for span in added for c in span["chars"]
                         if abs(c[2][0] - x) < 2 and abs(c[2][1] - y) < 2]
 
@@ -186,6 +192,7 @@ def test_only_disability_answer_is_printed(client, lang, primary, joint):
     (b'{"private":"\xff"}', "encoding"),
 ])
 def test_safe_parse_error(client, raw, detail):
+    """Check that parse errors describe the problem without echoing private data."""
     response = client.post("/generate-pdf", content=raw)
     error = response.json()
     assert response.status_code == 422 and error["errorCode"] == "INVALID_REQUEST"
@@ -193,6 +200,7 @@ def test_safe_parse_error(client, raw, detail):
 
 
 def test_kfs_field_errors_use_salesforce_paths(client):
+    """Report repayment errors using Salesforce paths callers can locate."""
     body = payload("kfs", "hindi")
     row = body["repaymentSchedule"]["installments"][0]
     for key, field in [("dueDate", "repaymentSchedule.installments[0].dueDate"),
@@ -219,12 +227,14 @@ def test_kfs_field_errors_use_salesforce_paths(client):
      "repaymentSchedule.installments[1].interestAmount expected a number, got no value supplied"),
 ])
 def test_missing_json_value_identifies_member(client, raw, expected):
+    """Identify the exact member whose JSON value is missing."""
     response = client.post("/generate-pdf", content=raw)
     assert response.status_code == 422
     assert expected in response.json()["message"]
 
 
 def test_boolean_type_mismatch_describes_input(client):
+    """Explain boolean type mismatches using the supplied value's type."""
     body = payload("single", "hindi")
     body["requestMetadata"]["hasCoApplicant"] = "sensitive"
     response = client.post("/generate-pdf?language=hindi", json=body)
@@ -234,6 +244,7 @@ def test_boolean_type_mismatch_describes_input(client):
 
 
 def test_multiple_syntax_and_application_errors(client):
+    """Combine recoverable syntax errors with independent application field errors."""
     body = payload("single", "hindi")
     body["requestMetadata"]["hasCoApplicant"] = "private"
     body["applicant"]["identityDetails"].update(panAvailable="private", panNumber="missing-pan")
@@ -250,6 +261,7 @@ def test_multiple_syntax_and_application_errors(client):
 
 
 def test_multiple_missing_kfs_cells(client):
+    """Report multiple missing repayment cells in a single response."""
     body = payload("kfs", "hindi")
     row = body["repaymentSchedule"]["installments"][0]
     del row["dueDate"], row["interestAmount"]
@@ -259,6 +271,7 @@ def test_multiple_missing_kfs_cells(client):
 
 
 def test_multiple_kfs_schema_errors(client):
+    """Collect independent KFS validation errors for one request."""
     body = payload("kfs", "hindi")
     row = body["repaymentSchedule"]["installments"][0]
     row.update(dueDate="private-date", interestAmount="private-interest")
@@ -270,6 +283,7 @@ def test_multiple_kfs_schema_errors(client):
 
 
 def test_multiple_errors_without_syntax_recovery(client):
+    """Return multiple field diagnostics even when the JSON is syntactically valid."""
     response = client.post("/generate-pdf", json={
         "language": "hindi", "data": {}, "sourceSystem": {}, "hasCoApplicant": 2
     })
@@ -281,6 +295,7 @@ def test_multiple_errors_without_syntax_recovery(client):
 
 
 def test_two_missing_commas(client):
+    """Report both missing separators at their respective line positions."""
     raw = '{"language":"hindi"\n"data":{}\n"hasCoApplicant":false}'
     response = client.post("/generate-pdf", content=raw)
     assert response.status_code == 422
@@ -291,6 +306,7 @@ def test_two_missing_commas(client):
 
 
 def test_unquoted_pan_and_unterminated_alternate_id_type(client):
+    """Diagnose an unquoted PAN and an unterminated ID type without leaking either value."""
     raw = (Path(__file__).parent / "fixtures/tw-digital-application.json").read_text()
     raw = raw.replace('"panAvailable": false', '"panAvailable": true')
     raw = raw.replace('"panNumber": null', '"panNumber": ABCD123455')
@@ -317,6 +333,7 @@ def test_unquoted_pan_and_unterminated_alternate_id_type(client):
 ])
 @pytest.mark.parametrize("endpoint", ["/generate-pdf", "/generate-pdf-base64"])
 def test_download_filename_and_audited_variant(client, kind, label, variant, endpoint):
+    """Check agreement between the download filename, document variant and audit record."""
     body = payload(kind, "telugu")
     reference = "TEST-KFS-1" if kind == "kfs" else body["application"]["caseId"]
     response = client.post(endpoint + "?language=telugu", json=body)
@@ -340,6 +357,7 @@ def test_download_filename_and_audited_variant(client, kind, label, variant, end
 
 @pytest.mark.parametrize("kind,field", [("single", "applicant_name"), ("kfs", "borrower_name")])
 def test_overflow_location(client, kind, field):
+    """Identify the overflowing field and its page without disclosing its contents."""
     body = payload(kind, "hindi")
     person = body["applicant"] if kind == "single" else body["borrowerDetails"]
     person["fullName" if kind == "single" else "accountName"] = "PrivateName " * 200
@@ -352,6 +370,7 @@ def test_overflow_location(client, kind, field):
 
 
 def test_schedule_continuation_overflow():
+    """Check overflow diagnostics for a repayment row on a continuation page."""
     from services.errors import DocumentError
     from services.table_generator import generate_table_pdf
 

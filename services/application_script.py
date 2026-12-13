@@ -18,16 +18,19 @@ SCALE = 8
 
 @lru_cache(maxsize=128)
 def face(script, pixels):
+    """Load a script-specific font at the requested rendering size."""
     path = str(FONTS / f"NotoSans{script}-Regular.ttf")
     return ImageFont.truetype(path, pixels, layout_engine=ImageFont.Layout.RAQM)
 
 
 @lru_cache(maxsize=10)
 def coverage(script):
+    """Load the font used to check whether a script supports a character."""
     return fitz.Font(fontfile=str(FONTS / f"NotoSans{script}-Regular.ttf"))
 
 
 def runs(text, key):
+    """Group adjacent characters by script and reject glyphs the fonts cannot render."""
     parts = []
     previous = ""
     for char in text:

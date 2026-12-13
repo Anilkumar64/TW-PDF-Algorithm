@@ -34,6 +34,7 @@ for path in (*APPLICATION.values(), *PRODUCT.fields.values()):
 
 
 def value_path(error):
+    """Reconstruct the field path leading to a JSON decoding failure."""
     stack = []
     for token in TOKEN.finditer(error.doc, 0, error.pos):
         part = token[0]
@@ -65,6 +66,7 @@ def value_path(error):
 
 
 def syntax_message(error):
+    """Describe a syntax error using the parser position and available field context."""
     location = f"line {error.lineno}, column {error.colno}"
     if error.msg == "Expecting value":
         path, key = value_path(error)
@@ -81,6 +83,7 @@ def syntax_message(error):
 
 
 def member_message(path, key, received, line, column, code):
+    """Report the expected and received value categories for a malformed member."""
     expected = "a JSON value"
     if key in BOOLEAN:
         expected = "true or false"

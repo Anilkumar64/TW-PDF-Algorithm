@@ -16,6 +16,7 @@ if not log.hasHandlers():
 
 
 def health_log(release, reasons, details):
+    """Write a structured health event with the release and dependency failure reasons."""
     log.info(
         json.dumps(
             dict(
@@ -33,6 +34,7 @@ def health_log(release, reasons, details):
 
 class Health:
     def __init__(self, manager, sink, release, interval=5):
+        """Set up per-worker health state, dependency references and synchronization."""
         self.manager, self.sink, self.release = manager, sink, release
         self.interval = interval
         self.elapsed = lambda: monotonic()
@@ -52,6 +54,7 @@ class Health:
         self.registry = {}
 
     def refresh(self):
+        """Check dependencies and publish the latest worker health state."""
         reasons, details = [], []
         try:
             from services.template_manager import (
@@ -100,6 +103,7 @@ class Health:
             self._publish()
 
     def _publish(self):
+        """Publish the combined health state and report changes to the worker's status."""
         reasons = list(self.base)
         if (
             monotonic() - self.last_refresh > 3 * self.interval
@@ -137,5 +141,6 @@ class Health:
 
     @property
     def snapshot(self):
+        """Read the current public health state under the worker lock."""
         with self.lock:
             return self._publish()

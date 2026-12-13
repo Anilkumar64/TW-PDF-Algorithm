@@ -16,6 +16,7 @@ from services.pdf_validator import Entry, Manifest, validate_output
 CURRENCY = TypeAdapter(Amount)
 
 def display(value, financial=False):
+    """Format booleans and decimals for display while preserving financial text spacing."""
     if isinstance(value, bool):
         return "Yes" if value else "No"
     if isinstance(value, Decimal):
@@ -29,6 +30,7 @@ def display(value, financial=False):
 
 @phase("staticFieldMs")
 def populate(doc, mapping, data, manifest, financial=False):
+    """Draw mapped values, record their placements and return unused input keys."""
     fields = mapping["fields"]
     manifest.configured.update(fields)
     for key, field in fields.items():
@@ -157,6 +159,7 @@ def populate(doc, mapping, data, manifest, financial=False):
 
 
 def fill_pdf(template_path, mapping, data):
+    """Fill and validate an application and return PDF bytes, page count and unmapped keys."""
     source = (
         template_path
         if isinstance(template_path, bytes)

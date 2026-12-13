@@ -5,6 +5,9 @@ from adapters.salesforce_kfs import kfs, clean_text as clean_text, to_date as to
 
 
 def normalize(body, query_language, trace_id):
+    """Pass through flat requests or dispatch an unambiguous Salesforce envelope by type and
+    language.
+    """
     if not isinstance(body, dict):
         return body
     markers = body.keys() & {"metadata", "requestMetadata"}

@@ -33,6 +33,7 @@ LANGUAGES = ("english", *REGIONAL_LANGUAGES)
 
 
 def document_languages(kind):
+    """Select the supported languages for the requested document family."""
     return REGIONAL_LANGUAGES if kind == KFS_FORM_TYPE else LANGUAGES
 
 COLUMNS = (
@@ -51,11 +52,13 @@ class TemplateNotFound(DocumentError):
 
 
 def require(condition, rule):
+    """Raise a mapping error identifying the failed layout rule."""
     if not condition:
         raise ValueError(rule)
 
 
 def number(value):
+    """Require a finite numeric coordinate or dimension."""
     require(
         type(value) in (int, float) and math.isfinite(value), "Expected a finite number"
     )
@@ -63,6 +66,7 @@ def number(value):
 
 
 def rectangle(values, bounds):
+    """Validate a four-coordinate rectangle against its containing bounds."""
     require(
         isinstance(values, list) and len(values) == 4,
         "Expected four rectangle coordinates",
@@ -76,6 +80,7 @@ def rectangle(values, bounds):
 
 
 def validate_mapping(mapping, document, kind, language):
+    """Check field geometry and document-specific layout rules against the template."""
     require(
         kind in TYPES and language in document_languages(kind), "Unsupported document_type or language"
     )
@@ -332,6 +337,7 @@ def validate_mapping(mapping, document, kind, language):
 
 class TemplateManager:
     def __init__(self, root=BASE_DIR):
+        """Initialize resource paths, approval policy and per-variant validation caches."""
         self.root = Path(root)
         self._cache = {}
         self.expires = {}
@@ -346,6 +352,7 @@ class TemplateManager:
         self._details = {}
 
     def paths(self, kind, language, applicant_only=False):
+        """Resolve template, mapping and approval paths for a supported document variant."""
         if kind not in TYPES:
             raise DocumentError(
                 "UNSUPPORTED_DOCUMENT_TYPE", "Unsupported document type."
@@ -369,6 +376,7 @@ class TemplateManager:
         )
 
     def _inspect(self, kind, language, applicant_only=False):
+        """Inspect the PDF and field map and record the variant's availability diagnostics."""
         pdf, config, approval = self.paths(kind, language, applicant_only)
         details = dict(
             templatePresent=pdf.is_file(),
@@ -470,6 +478,7 @@ class TemplateManager:
             ) from None
 
     def _load(self, kind, language, applicant_only=False):
+        """Cache the first inspection result, including failures, for this variant."""
         key = kind, language, applicant_only
         self.paths(*key)
         if key not in self._cache:
@@ -481,6 +490,7 @@ class TemplateManager:
                 self._cache[key] = ("MAPPING_NOT_VERIFIED", str(exc), 409)
 
     def _cached_resource(self, kind, language, applicant_only=False):
+        """Return a validated resource or surface its cached error or expired approval."""
         key = kind, language, applicant_only
         value = self._cache[key]
         if len(value) == 3:
@@ -492,6 +502,7 @@ class TemplateManager:
         return value
 
     def current(self, kind, language, single):
+        """Reuse this manager only while the requested files match the cached fingerprint."""
         key = kind, language, single
         if stamp(self.paths(*key)) == self.fingerprints.get(key):
             return self
@@ -501,18 +512,22 @@ class TemplateManager:
 
     @phase("templateResolutionMs")
     def resolve(self, kind, language, applicant_only=False):
+        """Return template bytes and a private copy of the mapping for one render."""
         self._load(kind, language, applicant_only)
         data, mapping = self._cached_resource(kind, language, applicant_only)
         return data, deepcopy(mapping)
 
     def template_path(self, kind, language):
+        """Resolve the default variant before exposing its template path."""
         self.resolve(kind, language)
         return self.paths(kind, language)[0]
 
     def mapping(self, kind, language):
+        """Return an independent copy of the default variant's field configuration."""
         return self.resolve(kind, language)[1]
 
     def preload(self):
+        """Inspect supported document and language combinations before reporting availability."""
         for lang in LANGUAGES:
             self._load(APP_FORM_TYPE, lang)
             self._load(APP_FORM_TYPE, lang, True)
@@ -520,10 +535,12 @@ class TemplateManager:
             self._load(KFS_FORM_TYPE, lang)
 
     def available_document_types(self):
+        """Load the resources and summarize availability by document type."""
         self.preload()
         return self.cached_document_types()
 
     def cached_document_types(self):
+        """Build the document registry from cached results without preloading resources."""
         result = {}
         for kind in TYPES:
             states = {}
@@ -556,4 +573,5 @@ class TemplateManager:
         return result
 
     def available_languages(self, document_type=APP_FORM_TYPE):
+        """List the languages available for one document type."""
         return self.available_document_types()[document_type]["languages"]

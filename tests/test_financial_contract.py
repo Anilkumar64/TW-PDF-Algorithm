@@ -16,6 +16,7 @@ from services.pdf_validator import Manifest, PdfValidationError, check_preserved
 
 
 def schedule():
+    """Build a two-instalment request with exact decimal amounts."""
     return dict(
         requestId="fixture",
         recordId="demo",
@@ -52,6 +53,7 @@ def schedule():
     "rule", ["opening_principal", "closing_principal", "no_recurrence"]
 )
 def test_schedule(rule):
+    """Verify that the supplied principal balance convention survives validation."""
     body = schedule()
     if rule == "closing_principal":
         for row, balance in zip(body["repaymentSchedule"], ["200.00", "0.00"]):
@@ -73,6 +75,7 @@ def test_schedule(rule):
     ],
 )
 def test_inconsistent_schedule(field, value):
+    """Preserve independently supplied amounts and dates without recalculating the schedule."""
     data = schedule()
     data["repaymentSchedule"][1][field] = value
     req = KfsRequest.model_validate(data)
@@ -80,6 +83,7 @@ def test_inconsistent_schedule(field, value):
 
 
 def test_independent_disclosures():
+    """Keep declared instalment and EPI counts independent of the number of rows."""
     data = schedule()
     data["number_of_installments"] = 3
     data["data"]["number_of_epis"] = 1
@@ -107,6 +111,7 @@ def test_independent_disclosures():
     ],
 )
 def test_contract_types(field, value):
+    """Reject malformed disclosures, dates and out-of-sequence instalments."""
     data = schedule()
     target = (
         data
@@ -122,11 +127,13 @@ def test_contract_types(field, value):
 
 @pytest.mark.parametrize("value", [True, "not a price", "NaN", "1e33"])
 def test_money_type(value):
+    """Reject invalid monetary inputs before rendering."""
     with pytest.raises(ValueError):
         money_input(value)
 
 
 def test_calendar_and_fee_precision():
+    """Check leap-day parsing and paise rounding for the fee and GST split."""
     assert calendar_date("29-02-2028").day == 29
     with pytest.raises(ValueError):
         calendar_date("2026/12/04")
@@ -148,6 +155,7 @@ def test_calendar_and_fee_precision():
 
 
 def test_scalar_contract():
+    """Check dotted field access and rejection of invalid Salesforce value shapes."""
     assert common.json_type(None) == "null"
     assert common.get({"a": None}, "a.b") is None
     assert common.items({}, "list", 1) == []
@@ -164,6 +172,7 @@ def test_scalar_contract():
 
 
 def test_route_variants(monkeypatch):
+    """Exercise application variant selection and dispatch with a stub template manager."""
     req = SimpleNamespace(
         formType="TW_APPLICATION_FORM",
         language="hindi",
@@ -191,6 +200,7 @@ def test_route_variants(monkeypatch):
 
 
 def test_page_integrity():
+    """Verify page relocation and detect changes outside approved drawing regions."""
     m = Manifest(schedule_page=1, extra_pages=2)
     assert [m.relocated(i) for i in range(4)] == [0, 1, 4, 5]
     with pymupdf.open() as a, pymupdf.open() as b:

@@ -21,6 +21,7 @@ app = FastAPI(
 )
 
 
+# Build a JSON response and attach a trace ID to errors.
 def api_response(body, status, headers=None):
     if status >= 400:
         trace = uuid4().hex
@@ -29,11 +30,13 @@ def api_response(body, status, headers=None):
     return JSONResponse(body, status_code=status, headers=headers)
 
 
+# Apply the response policy to framework errors while preserving their HTTP headers.
 @app.exception_handler(HTTPException)
 async def http_error(request, exc):
     return api_response({"detail": exc.detail}, exc.status_code, exc.headers)
 
 
+# Return public worker health and signal unavailable service with HTTP 503.
 @app.get("/health")
 async def health():
     try:
@@ -48,6 +51,7 @@ async def health():
         )
 
 
+# Return the authenticated dependency snapshot, template registry and release details.
 @app.get("/ready")
 async def ready(request: Request):
     if not app.state.key or not authorized(request):
@@ -60,11 +64,13 @@ async def ready(request: Request):
     )
 
 
+# Generate a PDF and return its bytes as a download.
 @app.post("/generate-pdf")
 def generate_pdf(request: Request):
     return pipeline(request, False)
 
 
+# Generate a PDF and return its Base64 representation in JSON.
 @app.post("/generate-pdf-base64")
 def generate_pdf_base64(request: Request):
     return pipeline(request, True)

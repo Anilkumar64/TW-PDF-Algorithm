@@ -25,12 +25,14 @@ REASONS = set(
 
 
 def port():
+    """Ask the OS for an available loopback port."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
 
 
 def atomic(path, data):
+    """Replace a fixture atomically so readers never see a partial update."""
     tmp = path.with_suffix(".stress-tmp")
     tmp.write_bytes(data)
     tmp.replace(path)
@@ -38,6 +40,7 @@ def atomic(path, data):
 
 class Rig:
     def __init__(self, root):
+        """Prepare the isolated resources, worker settings and probe history for one scenario."""
         self.root = root
         self.port = port()
         self.health_port = None
@@ -73,12 +76,14 @@ class Rig:
         self.workers = 1
 
     def clock(self, wall, elapsed):
+        """Set independent wall-clock and elapsed-time offsets for the test workers."""
         with (self.root / "clock").open(
             "r+b" if (self.root / "clock").exists() else "wb"
         ) as f:
             f.write(struct.pack("dd", wall, elapsed))
 
     def start(self, expected=(), workers=1, recycle=50000, invalid=False):
+        """Launch the service with the requested worker count and fault settings."""
         self.workers = workers
         env = {
             **os.environ,
@@ -129,11 +134,13 @@ class Rig:
             self.thread.start()
 
     def probes(self):
+        """Collect health samples until the scenario signals completion."""
         while not self.stop_probe.is_set():
             self.sample()
             self.stop_probe.wait(0.025)
 
     def request(self, path="/health", data=None, headers=None, timeout=5):
+        """Send one loopback HTTP request with a bounded wait for the response."""
         conn = http.client.HTTPConnection(
             "127.0.0.1",
             (self.health_port or self.port) if path == "/health" else self.port,
@@ -152,6 +159,7 @@ class Rig:
             conn.close()
 
     def sample(self):
+        """Measure a probe and record its status and reported failure reasons."""
         start = time.monotonic()
         status = 0
         try:
@@ -180,6 +188,7 @@ class Rig:
         return row
 
     def wait(self, wanted, limit=2, start=None):
+        """Wait for the expected health reasons within the transition deadline."""
         begin = time.monotonic() if start is None else start
         while time.monotonic() - begin <= limit:
             r = self.sample()
@@ -191,6 +200,7 @@ class Rig:
         )
 
     def logs(self):
+        """Read structured events from the captured worker log."""
         return [
             json.loads(line)
             for line in self.log.read_text(errors="replace").splitlines()
@@ -198,6 +208,7 @@ class Rig:
         ]
 
     def event(self, reasons):
+        """Filter recorded health events by their reported reasons."""
         return [
             entry
             for entry in self.logs()
@@ -206,6 +217,7 @@ class Rig:
         ]
 
     def transition(self, change, reasons, limit):
+        """Apply a state change and measure how long it takes to become visible."""
         before = len(self.event(reasons))
         start = time.monotonic()
         change()
@@ -220,6 +232,7 @@ class Rig:
         return delta
 
     def cycle(self, break_it, repair, reasons=("TEMPLATE_UNAVAILABLE",), hold=None):
+        """Inject a fault, hold it for observation and verify recovery after repair."""
         self.transition(break_it, reasons, 2)
         stable = time.monotonic()
         try:
@@ -232,12 +245,14 @@ class Rig:
             self.transition(repair, (), INTERVAL)
 
     def ready(self):
+        """Check readiness authentication before retrieving the protected registry."""
         assert self.request("/ready")[0] == 401
         return json.loads(
             self.request("/ready", headers={"X-API-Key": "fixture-key"})[1]
         )
 
     def children(self):
+        """Read the master process's current child IDs from Linux procfs."""
         return [
             int(x)
             for x in Path(f"/proc/{self.proc.pid}/task/{self.proc.pid}/children")
@@ -246,6 +261,7 @@ class Rig:
         ]
 
     def stop(self):
+        """Shut down the test service if it is still running."""
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
             try:
@@ -255,6 +271,7 @@ class Rig:
                 self.proc.wait()
 
     def finish(self, folder):
+        """Stop sampling and save the scenario results in the evidence directory."""
         self.stop_probe.set()
         if getattr(self, "thread", None):
             self.thread.join(4)
@@ -348,6 +365,7 @@ class Rig:
 
 @contextlib.contextmanager
 def locking_process(db):
+    """Hold a SQLite lock in another process for the duration of a contention test."""
     cmd = "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('BEGIN IMMEDIATE'); print('locked',flush=True);sys.stdin.read()"
     with subprocess.Popen(
         [sys.executable, "-c", cmd, str(db)],

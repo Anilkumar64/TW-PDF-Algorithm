@@ -17,6 +17,7 @@ LABELS = {
 
 
 def add_consent_captions(source, language, layout, font_dir):
+    """Make room for localized consent captions without shifting the Part 1 table."""
     box = fitz.Rect(layout["bounds"])
     split = layout["heading_top"]
     bottom = layout["table_end"]

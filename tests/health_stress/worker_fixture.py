@@ -27,6 +27,7 @@ with (ROOT / "clock").open("rb") as f:
 
 
 def manager():
+    """Build a template manager with the scenario's adjustable approval clock."""
     value = TemplateManager(ROOT)
     value.wall_now = lambda: (
         datetime.now(UTC) + timedelta(seconds=struct.unpack_from("d", clock)[0])
@@ -39,6 +40,7 @@ generate = generation.route_and_generate
 
 
 def render(*args):
+    """Pause a render at the optional FIFO gate before calling the real generator."""
     gate = ROOT / "render.fifo"
     if gate.exists():
         (ROOT / f"entered-{os.getpid()}").touch()
@@ -54,12 +56,14 @@ original = app.router.lifespan_context
 
 @asynccontextmanager
 async def lifespan(application):
+    """Attach the adjustable elapsed clock and monitor cancellation signal to the worker."""
     async with original(application):
         application.state.health.elapsed = lambda: (
             monotonic() + struct.unpack_from("d", clock, 8)[0]
         )
 
         def cancel_monitor():
+            """Cancel only the health refresher to simulate stalled monitoring."""
             for task in asyncio.all_tasks():
                 if task.get_name() == "health-refresher":
                     task.cancel()

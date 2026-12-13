@@ -17,6 +17,7 @@ from settings import VERSION, ConfigurationError
 
 @asynccontextmanager
 async def lifespan(app):
+    """Manage worker initialization, periodic health checks and graceful shutdown."""
     state = app.state
     state.release = (
         os.getenv("PDF_SERVICE_RELEASE") or os.getenv("RENDER_GIT_COMMIT") or VERSION
@@ -74,6 +75,7 @@ async def lifespan(app):
     stopped = asyncio.Event()
 
     async def refresh():
+        """Schedule dependency checks off the event loop and adjust polling during recovery."""
         loop = asyncio.get_running_loop()
         due = loop.time() + (
             interval / 2 if state.health.snapshot["reasons"] else interval
@@ -103,6 +105,7 @@ async def lifespan(app):
     )
 
     def drain(signum, frame):
+        """Mark the worker as draining when it receives a shutdown signal."""
         if not state.health.stopping:
             state.health.stopping = True
             loop.call_soon_threadsafe(lambda: state.health.snapshot)

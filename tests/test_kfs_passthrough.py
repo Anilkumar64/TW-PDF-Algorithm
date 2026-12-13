@@ -23,6 +23,7 @@ ROUTES = ("/generate-pdf", "/generate-pdf-base64")
 
 
 def irregular(language, count):
+    """Build a schedule with deliberately irregular dates and amounts for the selected language."""
     body = payload("kfs", language)
     body["loanDetails"].update(
         loanTenureMonths=0,
@@ -54,6 +55,7 @@ def irregular(language, count):
 
 
 def read_result(response, route):
+    """Check response headers and extract PDF bytes from either endpoint."""
     assert response.status_code == 200, response.text[:300]
     assert response.headers["cache-control"] == "no-store"
     if route == ROUTES[0]:
@@ -76,6 +78,7 @@ def read_result(response, route):
     [("single", 0), ("joint", 0), ("kfs", 1), ("kfs", 24), ("kfs", MAX_KFS_ROWS)],
 )
 def test_pair(client, language, kind, count):
+    """Compare binary and Base64 output for each application variant and KFS schedule."""
     body = irregular(language, count) if count else payload(kind, language)
     template, mapping, _ = TemplateManager().paths(
         "TW_KFS" if count else "TW_APPLICATION_FORM", language, kind == "single"
@@ -173,6 +176,7 @@ def test_pair(client, language, kind, count):
     ],
 )
 def test_invalid_input(client, route, path, value):
+    """Check error responses for invalid values at specific payload paths."""
     b = irregular("hindi", 1)
     section, field = path.split(".")
     b[section][field] = value
@@ -186,6 +190,7 @@ def test_invalid_input(client, route, path, value):
 
 @pytest.mark.parametrize("route", ROUTES)
 def test_limits(client, route):
+    """Reject oversized schedules and missing loan amounts on each route."""
     for body in (irregular("hindi", MAX_KFS_ROWS + 1), irregular("hindi", 1)):
         body["repaymentSchedule"]["totalInstallments"] = 1
         if len(body["repaymentSchedule"]["installments"]) == 1:
@@ -197,6 +202,7 @@ def test_limits(client, route):
 
 @pytest.mark.parametrize("route", ROUTES)
 def test_flat_and_isolation(client, route):
+    """Check flat request handling and isolation between successive documents."""
     from test_financial_contract import schedule
 
     b = schedule()
@@ -219,6 +225,7 @@ def test_flat_and_isolation(client, route):
 
 
 def test_fee_inputs():
+    """Verify how fee inputs map to printable disclosures."""
     from adapters.salesforce_kfs import additional_fee_disclosures
     from services.errors import DocumentError
 
@@ -243,6 +250,7 @@ def test_fee_inputs():
 
 @pytest.mark.parametrize("fault", ["font", "corrupt", "mapping", "size"])
 def test_no_output_on_resource_failure(client, fault, monkeypatch, tmp_path):
+    """Ensure a resource failure cannot return a partial PDF."""
     import main
     from services import application_script, pdf_validator
 
@@ -267,6 +275,7 @@ def test_no_output_on_resource_failure(client, fault, monkeypatch, tmp_path):
 
 
 def test_temporary_storage_failure(tmp_path, monkeypatch):
+    """Simulate temporary storage failure during the database probe."""
     from services import audit
     from unittest.mock import Mock
 
@@ -281,6 +290,7 @@ def test_temporary_storage_failure(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("route", ROUTES)
 def test_auth_and_syntax(client, route):
+    """Check authentication and malformed request handling for each endpoint."""
     for key in ("", "bad"):
         assert (
             client.post(route, headers={"X-API-Key": key}, json={}).status_code == 401

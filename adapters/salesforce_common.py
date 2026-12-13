@@ -2,6 +2,7 @@ from services.errors import DocumentError
 
 
 def json_type(value):
+    """Describe the JSON type for diagnostics without exposing the submitted value."""
     if value is None:
         return "null"
     return {bool: "a boolean", str: "a string", list: "an array",
@@ -9,10 +10,12 @@ def json_type(value):
 
 
 def invalid(message):
+    """Reject a malformed Salesforce field with the standard request error."""
     raise DocumentError("INVALID_REQUEST", message)
 
 
 def get(obj, path):
+    """Follow a dotted path, allowing missing keys but rejecting non-object parents."""
     for key in path.split("."):
         if obj is None:
             return None
@@ -23,6 +26,7 @@ def get(obj, path):
 
 
 def scalar(obj, path):
+    """Read a leaf field and reject arrays or objects in place of a single value."""
     value = get(obj, path)
     if isinstance(value, (dict, list)):
         invalid(f"{path} must be a scalar value. Received {json_type(value)}.")
@@ -30,6 +34,7 @@ def scalar(obj, path):
 
 
 def fields(obj, mapping):
+    """Translate non-null Salesforce values to their internal field names."""
     return {
         key: value
         for key, path in mapping.items()
@@ -38,6 +43,7 @@ def fields(obj, mapping):
 
 
 def joined(obj, keys, separator):
+    """Join nonblank name or address components in the specified order."""
     values = [scalar(obj, k) for k in keys.split()]
     if any(v is not None and not isinstance(v, str) for v in values):
         invalid("Expected text in a Salesforce name or address.")
@@ -45,6 +51,7 @@ def joined(obj, keys, separator):
 
 
 def items(obj, path, limit):
+    """Read an optional list of records and enforce the form's row capacity."""
     values = get(obj, path)
     if values is None:
         return []

@@ -18,6 +18,7 @@ ROW = PRODUCT.repayment_fields
 
 
 def amount(value):
+    """Convert a Salesforce amount to Decimal and translate invalid input to a financial error."""
     try:
         return money_input(value)
     except ValueError:
@@ -51,6 +52,7 @@ def to_date(value):
 
 
 def clean_text(value):
+    """Collapse whitespace and HTML line breaks in disclosure text."""
     if not isinstance(value, str):
         return value
     return " ".join(re.sub(r"<\s*br\s*/?\s*>", " ", value, flags=re.IGNORECASE).split())
@@ -68,6 +70,7 @@ CURRENCY = TypeAdapter(Amount)
 
 
 def fee_amount(value):
+    """Apply the currency field constraints to a parsed fee."""
     try:
         return CURRENCY.validate_python(amount(value))
     except ValidationError:
@@ -77,6 +80,7 @@ def fee_amount(value):
 
 
 def additional_fee_disclosures(body, data):
+    """Map the additional processing fee and reject itemized charges with no printable field."""
     fees = get(body, "feeAndCharges")
     gross = scalar(fees, "additionalProcessingFee.grossAmount")
     net = scalar(fees, "additionalProcessingFee.amountExcludingGST")
@@ -144,6 +148,7 @@ def malayalam_address(text, address):
 
 
 def co_borrower_disclosures(body, language):
+    """Resolve co-borrower aliases into the fields available for the requested language."""
     parties = []
     party_keys = (
         "coApplicantDetails",
@@ -193,6 +198,8 @@ def co_borrower_disclosures(body, language):
 
 
 def kfs(body, trace_id, language):
+    """Check printed product terms and map Salesforce disclosures and instalments to a KFS request.
+    """
     # These terms are fixed on the master. They do not constrain schedule rows.
     for path, expected in (
         ("metadata.currency", PRODUCT.terms.currency),

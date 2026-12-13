@@ -69,6 +69,7 @@ if __name__ == "__main__":
                 status = "PASS timing / FAIL immediate"
 
         def edge(down):
+            """Select transition timings for the requested failure or recovery direction."""
             values = [ms for reasons, ms in m.get("edges", []) if bool(reasons) == down]
             return str(round(max(values), 1)) if values else "—"
 

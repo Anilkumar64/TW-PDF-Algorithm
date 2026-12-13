@@ -8,6 +8,7 @@ _active = ContextVar("pdf_timings", default=None)
 
 
 def timed_generation(generate, *args):
+    """Collect phase durations for one generation and restore the previous timing context."""
     durations = {}
     token = _active.set(durations)
     try:
@@ -18,6 +19,7 @@ def timed_generation(generate, *args):
 
 @contextmanager
 def phase(name):
+    """Accumulate elapsed milliseconds under a named phase when timing is active."""
     start = perf_counter()
     try:
         yield

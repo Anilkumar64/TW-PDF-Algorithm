@@ -8,6 +8,7 @@ import tempfile
 
 
 def on_starting(server):
+    """Prepare the optional probe listener when the Gunicorn master starts."""
     port = os.getenv("HEALTH_PORT")
     if not port:
         return
@@ -34,6 +35,7 @@ def on_starting(server):
 
 
 def on_exit(server):
+    """Clean up the listener and its working directory on master shutdown."""
     process = getattr(server, "probe_process", None)
     if process is not None:
         process.terminate()
@@ -42,6 +44,7 @@ def on_exit(server):
 
 
 def child_exit(server, worker):
+    """Remove the departed worker's heartbeat from the probe directory."""
     directory = getattr(server, "probe_directory", None)
     if directory:
         from pathlib import Path

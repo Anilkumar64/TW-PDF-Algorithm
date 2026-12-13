@@ -7,6 +7,7 @@ class ConfigurationError(ValueError):
 
 
 def positive(name, default, minimum=1, maximum=2**31 - 1):
+    """Read a bounded integer setting and report invalid configuration by name."""
     try:
         value = int(os.getenv(name, default))
         if not minimum <= value <= maximum:

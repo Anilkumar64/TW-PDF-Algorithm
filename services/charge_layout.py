@@ -9,11 +9,13 @@ from services.pdf_validator import check_preserved
 
 
 def require(condition):
+    """Stop charge layout processing when a template constraint fails."""
     if not condition:
         raise DocumentError("MAPPING_INVALID", "Invalid KFS charge layout.", 409)
 
 
 def center_charges(original, layout):
+    """Center existing charge text while protecting content outside the mapped cells."""
     with fitz.open(stream=original, filetype="pdf") as result, fitz.open(
         stream=original, filetype="pdf"
     ) as reference:

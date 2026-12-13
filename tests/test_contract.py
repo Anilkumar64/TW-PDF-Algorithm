@@ -24,16 +24,19 @@ from test_service import payload
 
 
 def send(client, endpoint="/generate-pdf"):
+    """Post the default Hindi fixture to the selected generation endpoint."""
     return client.post(
         endpoint, params={"language": "hindi"}, json=payload("kfs", "hindi")
     )
 
 
 def test_overlapping_requests(client, monkeypatch):
+    """Verify that a second request is rejected before reading its body when capacity is full."""
     started, finish = threading.Event(), threading.Event()
     original = generation.route_and_generate
 
     def slow(*args):
+        """Block the first render until the overlapping request has been checked."""
         started.set()
         assert finish.wait(5)
         return original(*args)
@@ -45,6 +48,7 @@ def test_overlapping_requests(client, monkeypatch):
             assert started.wait(5)
 
             async def forbidden(request):
+                """Fail the test if a rejected request consumes its body."""
                 pytest.fail("Busy request read the body")
 
             monkeypatch.setattr(generation, "read_body", forbidden)
@@ -82,12 +86,14 @@ def test_overlapping_requests(client, monkeypatch):
     ],
 )
 def test_validation(client, code, body, status):
+    """Check that invalid requests return their expected HTTP status and service code."""
     response = client.post("/generate-pdf", json=body)
     assert (response.status_code, response.json()["errorCode"]) == (status, code)
     assert not generation.generation_lock.locked()
 
 
 def test_english_kfs_excluded(client):
+    """Verify that English is unavailable for KFS generation."""
     ready = client.get("/ready")
     assert ready.status_code == 200
     assert ready.json()["auditEnabled"] is True
@@ -102,6 +108,7 @@ def test_english_kfs_excluded(client):
 
 
 def test_protection(client):
+    """Exercise request authentication and protection of internal service details."""
     assert client.get("/ready", headers={"X-API-Key": ""}).status_code == 401
     assert client.get("/ready").json()["documentTypes"]["TW_KFS"]["status"] == "READY"
     assert send(client).status_code == 200
@@ -130,6 +137,7 @@ def test_protection(client):
     ],
 )
 def test_document_rejection(client, code):
+    """Check error codes for invalid disclosures, repayment dates and field overflow."""
     body = payload("kfs", "hindi")
     if code == "INVALID_FINANCIAL_DATA":
         body["loanDetails"]["loanAmount"] = "NaN!"
@@ -145,7 +153,9 @@ def test_document_rejection(client, code):
 
 @pytest.mark.parametrize("code", ["PDF_GENERATION_FAILED", "PDF_VALIDATION_FAILED"])
 def test_render_failure(client, monkeypatch, code, caplog):
+    """Verify safe client errors and logging for render and output validation failures."""
     def fail(*args):
+        """Inject a renderer exception or a document validation failure."""
         if code == "PDF_GENERATION_FAILED":
             raise RuntimeError("private payload value")
         raise DocumentError(code, "Output failed", 500)
@@ -160,7 +170,9 @@ def test_render_failure(client, monkeypatch, code, caplog):
 
 
 def test_audit_failure(client, monkeypatch):
+    """Check the response when audit delivery fails."""
     def fail(event):
+        """Simulate a storage error while writing the audit event."""
         raise OSError
 
     monkeypatch.setattr(main.app.state.sink, "write", fail)
@@ -178,6 +190,7 @@ def test_audit_failure(client, monkeypatch):
 
 
 def test_event(client):
+    """Verify the audit record associated with a generated document."""
     response = send(client, "/generate-pdf-base64")
     data = response.json()
     assert data["fileName"] == "TEST-KFS-1_KFS_Hindi.pdf"
@@ -201,6 +214,7 @@ def test_event(client):
     "fault", ["missing key", "weak key", "equal keys", "missing store", "missing auth"]
 )
 def test_fatal_startup(monkeypatch, tmp_path, fault, caplog):
+    """Check that invalid worker configuration stops startup with a diagnostic."""
     caplog.set_level(logging.INFO)
     monkeypatch.setenv("PDF_AUDIT_ENABLED", "1")
     monkeypatch.setenv("APP_ENV", "production")
@@ -225,6 +239,7 @@ def test_fatal_startup(monkeypatch, tmp_path, fault, caplog):
 
 @pytest.mark.parametrize("fault", ["missing", "mismatch", "expired"])
 def test_approval(client, approved_root, monkeypatch, tmp_path, fault):
+    """Exercise template approval checks against altered test resources."""
     import shutil
 
     monkeypatch.setenv("REQUIRE_TEMPLATE_APPROVAL", "1" if fault == "missing" else "0")
@@ -276,9 +291,11 @@ def test_approval(client, approved_root, monkeypatch, tmp_path, fault):
     ],
 )
 def test_health_reasons(client, monkeypatch, caplog, reason, tmp_path):
+    """Check public health reasons and their corresponding log events."""
     h = Health(main.app.state.templates, main.app.state.sink, "health-test")
 
     def fail():
+        """Simulate an unavailable dependency during a health refresh."""
         raise OSError()
 
     if reason == "TEMPLATE_UNAVAILABLE":
@@ -304,6 +321,7 @@ def test_health_reasons(client, monkeypatch, caplog, reason, tmp_path):
 
 
 def test_watchdog(tmp_path):
+    """Verify that the generation deadline terminates a stalled worker."""
     script = """
 import main,time
 from api import generation
@@ -333,6 +351,7 @@ with TestClient(main.app) as client:
 
 
 def test_postgres():
+    """Exercise the audit sink against the configured test PostgreSQL database."""
     url = os.getenv("TEST_POSTGRES_URL")
     if not url:
         pytest.skip("Set TEST_POSTGRES_URL to a disposable database")
@@ -350,6 +369,7 @@ def test_postgres():
 
 
 def test_invalid_bounds():
+    """Check that invalid numeric settings are rejected."""
     res = subprocess.run(
         [sys.executable, "-c", "import settings"],
         cwd=Path(main.__file__).parent,
@@ -364,6 +384,7 @@ def test_invalid_bounds():
 
 
 def test_health_repeats_after_a_minute(client, monkeypatch, caplog):
+    """Verify that a persistent unhealthy state is logged again after one minute."""
     from services import health
 
     now = [100.0]
@@ -380,6 +401,7 @@ def test_health_repeats_after_a_minute(client, monkeypatch, caplog):
 
 
 def test_field_diagnostic(approved_root):
+    """Check that a field diagnostic identifies the affected template entry."""
     from services.template_manager import validate_mapping
     import pymupdf
 
@@ -394,10 +416,12 @@ def test_field_diagnostic(approved_root):
 
 
 def test_concurrent_sqlite_startup(tmp_path):
+    """Exercise SQLite schema setup across simultaneous worker startups."""
     database = tmp_path / "workers.db"
     barrier = threading.Barrier(4)
 
     def boot(index):
+        """Initialize a separate audit sink against the shared test database."""
         sink = DatabaseSink(path=database)
         barrier.wait(timeout=5)
         sink.initialize(90)
@@ -412,6 +436,7 @@ def test_concurrent_sqlite_startup(tmp_path):
 
 @pytest.mark.parametrize("mode", [None, "0"])
 def test_audit_off(monkeypatch, approved_root, tmp_path, mode):
+    """Verify the permitted audit-off modes skip signing and storage."""
     monkeypatch.delenv("PDF_AUDIT_ENABLED", raising=False)
     if mode is not None:
         monkeypatch.setenv("PDF_AUDIT_ENABLED", mode)
@@ -427,6 +452,7 @@ def test_audit_off(monkeypatch, approved_root, tmp_path, mode):
     monkeypatch.setattr(lifecycle, "TemplateManager", lambda: TemplateManager(approved_root))
 
     def unexpected(*args):
+        """Fail if disabled auditing still initializes a sink or signs an event."""
         pytest.fail("Disabled audit attempted initialization or signing")
 
     monkeypatch.setattr(lifecycle, "configured_sink", unexpected)
@@ -442,6 +468,7 @@ def test_audit_off(monkeypatch, approved_root, tmp_path, mode):
 
 
 def test_production_refuses_disabled_audit(monkeypatch):
+    """Prevent production startup when auditing is explicitly disabled."""
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("PDF_API_KEY", "test")
     monkeypatch.setenv("PDF_AUDIT_ENABLED", "0")
@@ -450,6 +477,7 @@ def test_production_refuses_disabled_audit(monkeypatch):
 
 @pytest.mark.parametrize("endpoint", ["/generate-pdf", "/generate-pdf-base64", "/ready", "/missing"])
 def test_error_trace(client, endpoint):
+    """Check that error responses expose a usable request trace."""
     call = client.post if "generate" in endpoint else client.get
     attempts = [call(endpoint, headers={"X-API-Key": "", "X-Request-Id": "retry"}) for _ in range(2)]
     for response in attempts:

@@ -14,6 +14,7 @@ from services.errors import DocumentError, field_overflow
 
 
 def build_schedule_rows(schedule, columns):
+    """Format repayment cells in configured column order and mark missing values as NA."""
     rows = []
     for row in schedule:
         data = row.model_dump() if hasattr(row, "model_dump") else row
@@ -34,6 +35,7 @@ def build_schedule_rows(schedule, columns):
 @phase("tableFragmentMs")
 def generate_table_pdf(rows, columns, *, row_height, font_size, available_height,
                        page, language, row_offset):
+    """Render a fixed-height schedule fragment after checking that its cells fit."""
     font_name = "Helvetica-Bold"
     widths = [c["width"] for c in columns]
     for index, row in enumerate(rows, row_offset):

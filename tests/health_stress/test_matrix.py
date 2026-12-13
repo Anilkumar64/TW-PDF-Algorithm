@@ -22,6 +22,7 @@ H = ["HEALTH_STATE_STALE"]
 
 
 def file_cycle(r, p, broken, hold=None):
+    """Temporarily remove or replace a resource and verify recovery after restoration."""
     original = p.read_bytes()
     r.cycle(
         (lambda: p.unlink()) if broken is None else lambda: atomic(p, broken),
@@ -31,22 +32,26 @@ def file_cycle(r, p, broken, hold=None):
 
 
 def test_01_delete(rig):
+    """Check health transitions when a required PDF disappears."""
     rig.start()
     file_cycle(rig, rig.paths[0], None)
 
 
 def test_02_corrupt(rig):
+    """Verify that corrupt template bytes make the resource unavailable."""
     rig.start()
     file_cycle(rig, rig.paths[0], b"%PDF-broken")
 
 
 def test_03_hash(rig):
+    """Detect a changed template even when the PDF remains readable."""
     rig.start()
     p = rig.paths[0]
     file_cycle(rig, p, p.read_bytes() + b"\n% changed\n")
 
 
 def test_04_mapping(rig):
+    """Exercise missing, malformed and geometrically invalid field maps."""
     rig.start()
     pdf, p, approval = rig.paths
     for data in (None, b"{invalid"):
@@ -62,10 +67,12 @@ def test_04_mapping(rig):
     signed["mapping_sha256"] = hashlib.sha256(raw).hexdigest()
 
     def change():
+        """Install an out-of-range page mapping with a matching approval hash."""
         atomic(p, raw)
         atomic(approval, json.dumps(signed).encode())
 
     def restore():
+        """Restore the original field map and its approval together."""
         atomic(p, source)
         atomic(approval, receipt)
 
@@ -73,6 +80,7 @@ def test_04_mapping(rig):
 
 
 def test_05_approval(rig):
+    """Check health when the template approval becomes unavailable."""
     rig.start()
     p = rig.paths[2]
     doc = json.loads(p.read_bytes())
@@ -81,6 +89,7 @@ def test_05_approval(rig):
 
 
 def test_06_expiry(rig):
+    """Advance the approval clock and verify recovery after renewal."""
     p = rig.paths[2]
     doc = json.loads(p.read_bytes())
     atomic(
@@ -97,10 +106,12 @@ def test_06_expiry(rig):
 
 
 def test_07_variant(rig):
+    """Check that a single applicant-only fault is isolated in readiness."""
     rig.start()
     p = next((rig.root / "config").rglob("*with_Applicant_hindi_fields.json"))
 
     def verify():
+        """Confirm that only the Hindi applicant-only variant is unavailable."""
         details = rig.ready()["documentTypes"]
         down = [
             (kind, variant, lang)
@@ -115,10 +126,12 @@ def test_07_variant(rig):
 
 
 def test_08_all(rig):
+    """Exercise loss and restoration of the complete template set."""
     rig.start()
     p = rig.root / "templates"
 
     def verify():
+        """Confirm no language or applicant-only variant remains ready."""
         for record in rig.ready()["documentTypes"].values():
             assert not record["languages"]
             assert "READY" not in record.get("applicantOnlyAvailability", {}).values()
@@ -131,6 +144,7 @@ def test_08_all(rig):
 
 
 def test_09_sqlite(rig):
+    """Check audit health across SQLite access, locking and storage failures."""
     rig.start()
     db = rig.db
     held = db.with_suffix(".saved")
@@ -175,6 +189,7 @@ def test_09_sqlite(rig):
         rig.start()
 
         def fill():
+            """Fill the isolated test volume until the filesystem reports no space."""
             import errno
 
             try:
@@ -192,6 +207,7 @@ def test_09_sqlite(rig):
 
 class Pg:
     def __init__(self, rig):
+        """Prepare a temporary PostgreSQL cluster for the audit scenarios."""
         self.r = rig
         paths = sorted(Path("/usr/lib/postgresql").glob("*/bin/initdb"))
         if not paths:
@@ -214,6 +230,7 @@ class Pg:
         )
 
     def cmd(self, *args):
+        """Run a PostgreSQL utility against the temporary cluster."""
         subprocess.run(
             [str(self.bin / args[0]), *args[1:]],
             stdout=subprocess.DEVNULL,
@@ -223,10 +240,12 @@ class Pg:
         )
 
     def sql(self, s):
+        """Execute an administrative statement through the test connection."""
         with psycopg.connect(self.admin, autocommit=True) as db:
             db.execute(s)
 
     def start(self):
+        """Start the cluster and wait for it to accept connections."""
         self.cmd(
             "pg_ctl",
             "-D",
@@ -239,22 +258,26 @@ class Pg:
         )
 
     def stop(self):
+        """Stop the temporary database with a fast shutdown."""
         self.cmd("pg_ctl", "-D", self.db, "-m", "fast", "stop")
 
 
 @pytest.fixture
 def pg(rig):
+    """Provide a PostgreSQL instance scoped to the current test."""
     cluster = Pg(rig)
     yield cluster
     cluster.stop()
 
 
 def test_10_pg_stop(rig, pg):
+    """Check audit health as PostgreSQL stops and restarts."""
     rig.start()
     rig.cycle(pg.stop, pg.start, A)
 
 
 def test_11_pg_hang(rig, pg):
+    """Verify that stalled database probes do not block the health endpoint."""
     rig.start()
     pid = int((pg.db / "postmaster.pid").read_text().splitlines()[0])
     begin = time.monotonic()
@@ -271,6 +294,7 @@ def test_11_pg_hang(rig, pg):
 
 
 def test_12_pg_access(rig, pg):
+    """Exercise database permission failures and subsequent recovery."""
     rig.start()
     rig.cycle(
         lambda: pg.sql("ALTER USER pdfservice PASSWORD 'different'"),
@@ -286,6 +310,7 @@ def test_12_pg_access(rig, pg):
 
 
 def post(r, body):
+    """Send a Hindi PDF request with the harness credentials."""
     return r.request(
         "/generate-pdf?language=hindi",
         body,
@@ -295,6 +320,7 @@ def post(r, body):
 
 
 def test_13_render(rig):
+    """Observe worker health during a server-side rendering failure."""
     rig.start()
     # Force real KFS output validation failures with a configured byte ceiling.
     rig.stop()
@@ -303,6 +329,7 @@ def test_13_render(rig):
     data = bodies()[1]
 
     def fail():
+        """Submit the chosen render failure and check its error response."""
         response = post(rig, data)
         assert (
             response[0] == 500
@@ -316,10 +343,12 @@ def test_13_render(rig):
 
 
 def test_14_clients(rig):
+    """Verify that rejected client requests do not mark the worker unhealthy."""
     rig.start()
     start = time.monotonic()
 
     def bad(i):
+        """Choose a client error case and check that the service rejects it."""
         if i % 3 == 0:
             return rig.request("/generate-pdf", b"{}")[0] == 401
         if i % 3 == 1:
@@ -339,6 +368,7 @@ def test_14_clients(rig):
 
 
 def test_15_watchdog(rig):
+    """Check that a timed-out worker is replaced and rendering resumes."""
     rig.extra["GENERATION_TIMEOUT_SECONDS"] = "2"
     rig.start()
     os.mkfifo(rig.root / "render.fifo")
@@ -356,6 +386,7 @@ def test_15_watchdog(rig):
 
 
 def test_16_shutdown(rig):
+    """Verify graceful shutdown lets an active render finish."""
     for rendering in (False, True):
         rig.start()
         with ThreadPoolExecutor(1) as pool:
@@ -377,6 +408,7 @@ def test_16_shutdown(rig):
 
 
 def test_17_recycle(rig):
+    """Observe probe responses and worker IDs during scheduled recycling."""
     rig.start(recycle=20)
     pid = rig.children()[0]
     start = time.monotonic()
@@ -392,6 +424,7 @@ def test_17_recycle(rig):
 
 
 def test_18_startup(rig):
+    """Check that invalid startup settings prevent a healthy worker from starting."""
     for env in (
         {"PDF_API_KEY": ""},
         {"PDF_AUDIT_HMAC_KEY": ""},
@@ -419,6 +452,7 @@ def test_18_startup(rig):
 
 
 def test_19_refresher(rig):
+    """Verify that a stopped health refresher eventually produces stale status."""
     rig.start()
     rig.transition(lambda: os.kill(rig.children()[0], signal.SIGUSR2), H, 1.5)
     rig.stop()
@@ -437,11 +471,13 @@ def test_19_refresher(rig):
 
 
 def test_20_check_exception(rig):
+    """Check that an unexpected dependency check failure is reported and recoverable."""
     rig.start()
     p = rig.paths[2]
     data = p.read_bytes()
 
     def fault():
+        """Remove the resource needed by the dependency check."""
         p.unlink()
         p.symlink_to(p.name)
 
@@ -459,6 +495,7 @@ def test_20_check_exception(rig):
 
 
 def test_21_combined(rig):
+    """Check health reporting while multiple failures overlap."""
     rig.start()
     original = rig.paths[2].read_bytes()
     rig.paths[2].unlink()
@@ -471,6 +508,7 @@ def test_21_combined(rig):
 
 
 def test_22_flap(rig):
+    """Bound repeated state-change logs during rapid dependency changes."""
     rig.start()
     p = rig.paths[2]
     data = p.read_bytes()
@@ -492,6 +530,7 @@ def test_22_flap(rig):
 
 
 def test_25_logs(rig):
+    """Verify that failed log writes do not stop health monitoring."""
     rig.start()
     # /dev/full is a real failing log destination. Start another worker with its stderr there.
     rig.stop()
@@ -524,6 +563,7 @@ def test_25_logs(rig):
 
 
 def test_26_clock(rig):
+    """Separate wall-clock approval expiry from elapsed-time probe deadlines."""
     rig.start()
     for shift in (3600, -3600, 0):
         rig.clock(shift, 0)
@@ -546,6 +586,7 @@ def test_26_clock(rig):
 
 
 def test_27_workers(rig):
+    """Compare the health reports of two active workers."""
     rig.start(workers=2)
     deadline = time.monotonic() + 4
     while len(rig.event([])) < 2 and time.monotonic() < deadline:
@@ -575,6 +616,7 @@ def test_27_workers(rig):
 
 
 def test_28_pressure(rig):
+    """Check health freshness under resource pressure."""
     rig.start()
     cpu = min(os.sched_getaffinity(0))
     pid = rig.children()[0]
@@ -615,6 +657,7 @@ def test_28_pressure(rig):
 
 
 def flood(rig, count, work):
+    """Run concurrent probes and workload callbacks and measure latency and memory growth."""
     result_dir = (
         Path(os.environ["HEALTH_STRESS_OUTPUT"])
         / os.environ["PYTEST_CURRENT_TEST"].split("::")[-1].split(" ")[0]
@@ -629,6 +672,7 @@ def flood(rig, count, work):
     ]
 
     def rss():
+        """Sum resident memory for the processes under observation."""
         return sum(
             int(Path(f"/proc/{pid}/statm").read_text().split()[1])
             * os.sysconf("SC_PAGE_SIZE")
@@ -664,6 +708,7 @@ def flood(rig, count, work):
 
 
 def test_23_sustained(rig):
+    """Measure health responses while documents render continuously."""
     rig.health_port = port()
     rig.extra["HEALTH_PORT"] = str(rig.health_port)
     rig.start(recycle=200000)
@@ -672,6 +717,7 @@ def test_23_sustained(rig):
         assert post(rig, body)[0] == 200
 
     def render(process):
+        """Alternate document requests while the probe process runs."""
         i = 0
         while process.poll() is None:
             assert post(rig, data[i % 2])[0] == 200
@@ -682,6 +728,7 @@ def test_23_sustained(rig):
 
 
 def test_24_all_busy(rig):
+    """Check probe latency and admission control when both workers are busy."""
     rig.health_port = port()
     rig.extra["HEALTH_PORT"] = str(rig.health_port)
     rig.start(workers=2, recycle=200000)
@@ -700,6 +747,9 @@ def test_24_all_busy(rig):
             assert json.loads(post(rig, data[0])[1])["errorCode"] == "SERVICE_BUSY"
 
             def render(process):
+                """Drive concurrent renders and distinguish successful responses from busy
+                rejections.
+                """
                 # Release both blocked renderers into their real PDF workloads during the flood.
                 time.sleep(0.1)
                 with gate.open("wb", buffering=0) as f:
@@ -717,6 +767,7 @@ def test_24_all_busy(rig):
 
 
 def test_repeat_intervals(rig):
+    """Check the interval between reminders for an unchanged dependency failure."""
     rig.start()
     p = rig.paths[2]
     data = p.read_bytes()

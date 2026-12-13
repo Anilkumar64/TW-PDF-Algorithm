@@ -11,9 +11,11 @@ from services.pdf_filler import display
     ("100000", "1,00,000.00"), ("-1234567.89", "-12,34,567.89"),
 ])
 def test_indian_currency(amount, printed):
+    """Check the Indian digit grouping and decimal representation of each amount."""
     assert format_currency(Decimal(amount)) == printed
 
 
 def test_boolean_text():
+    """Verify the printed wording of boolean values."""
     assert display(True) == "Yes"
     assert display(False) == "No"

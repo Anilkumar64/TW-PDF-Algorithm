@@ -22,20 +22,25 @@ from settings import ConfigurationError, positive
 
 
 def canonical(value):
+    """Serialize audit data deterministically so key order cannot change the signature."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 def signature(key, value):
+    """Compute the HMAC-SHA256 digest of the canonical audit data."""
     return hmac.new(key, canonical(value).encode(), hashlib.sha256).hexdigest()
 
 
 class AuditSink(Protocol):
+    # Deliver one audit event or raise an error if delivery fails.
     def write(self, event: dict) -> None: ...
+    # Check sink availability without retaining a customer event.
     def probe(self) -> None: ...
 
 
 class DatabaseSink:
     def __init__(self, path=None, url=None):
+        """Select the insert syntax and probe timeout for the configured database."""
         self.path = path
         self.url = url
         self.probe_timeout = positive("PDF_AUDIT_PROBE_TIMEOUT_MS", 350, maximum=10000) / 1000
@@ -48,6 +53,7 @@ class DatabaseSink:
         )
 
     def connect(self):
+        """Open a connection to the configured PostgreSQL or SQLite database."""
         if self.url:
             return psycopg.connect(
                 self.url,
@@ -63,6 +69,7 @@ class DatabaseSink:
         return db
 
     def initialize(self, days):
+        """Prepare the audit schema and apply the event retention window."""
         with ExitStack() as stack:
             if not self.url:
                 # Serialize WAL initialization across concurrently booting Gunicorn workers.
@@ -92,6 +99,7 @@ class DatabaseSink:
             db.commit()
 
     def probe(self):
+        """Retry deferred initialization and check the selected database for availability."""
         if self.url:
             self._pg_probe(self.pending_initialization is None)
         if self.pending_initialization is not None:
@@ -110,12 +118,14 @@ class DatabaseSink:
                 db.rollback()
 
     def _pg_probe(self, check_table):
+        """Probe PostgreSQL within a deadline even if the database stops responding."""
         # libpq's server-side statement timeout cannot fire in a suspended backend.
         # Poll the socket with an absolute client deadline, including startup/TLS.
         deadline = monotonic() + self.probe_timeout
         conn = pq.PGconn.connect_start(self.url.encode())
 
         def wait(write=False):
+            """Wait for socket readiness using only the time left in the probe budget."""
             timeout = deadline - monotonic()
             if timeout <= 0:
                 raise TimeoutError
@@ -162,6 +172,7 @@ class DatabaseSink:
             conn.finish()
 
     def write(self, event):
+        """Persist a single audit event using the configured database connection."""
         with closing(self.connect()) as db:
             db.execute(
                 self.insert, (event["trace_id"], event["timestamp"], canonical(event))
@@ -171,13 +182,16 @@ class DatabaseSink:
 
 class DevelopmentLogSink:
     def write(self, event):
+        """Emit the canonical event to the development logger."""
         logging.getLogger("uvicorn.error").info(canonical(event))
 
     def probe(self):
+        """Skip database checks for the development logger."""
         pass
 
 
 def configured_sink(production) -> AuditSink:
+    """Validate retention and select a database sink or the development-only logger."""
     path, url = os.getenv("PDF_AUDIT_DB"), os.getenv("PDF_AUDIT_DB_URL")
     try:
         days = int(os.getenv("PDF_AUDIT_RETENTION_DAYS", "90"))

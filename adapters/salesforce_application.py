@@ -55,6 +55,7 @@ ADDRESS = (
 
 
 def application_person(body):
+    """Map the office address, income source and disability answer to application fields."""
     values = fields(
         body,
         {
@@ -81,6 +82,7 @@ def application_person(body):
 
 
 def acceptance_date(section):
+    """Format the acceptance date only when the signer explicitly accepted."""
     if not section or get(section, "accepted") is not True:
         return None
     timestamp = scalar(section, "acceptedDateTime")
@@ -95,6 +97,7 @@ def acceptance_date(section):
 
 
 def application(body):
+    """Combine applicant, co-applicant and loan sections into the flat form request."""
     data = fields(body, APPLICATION)
     person = get(body, "applicant")
     data["applicant_name"] = joined(person, "fullName", " ") or joined(

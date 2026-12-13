@@ -29,6 +29,7 @@ generation_lock = Lock()
 
 
 def log_failure(trace, code, exc):
+    """Log the trace ID and failure location without recording request values."""
     frames = [
         {"file": Path(frame.filename).name, "line": frame.lineno, "function": frame.name}
         for frame in traceback.extract_tb(exc.__traceback__)
@@ -40,12 +41,14 @@ def log_failure(trace, code, exc):
 
 
 def authorized(request):
+    """Compare the supplied API key in constant time when authentication is configured."""
     return not request.app.state.key or hmac.compare_digest(
         request.app.state.key, request.headers.get("x-api-key", "").encode()
     )
 
 
 def pipeline(request, as_json):
+    """Coordinate admission, validation, rendering, audit delivery and response encoding."""
     state = request.app.state
     started = time.monotonic()
     trace = request.state.trace_id = uuid.uuid4().hex
@@ -64,6 +67,7 @@ def pipeline(request, as_json):
     )
 
     def audit(status, code=None):
+        """Record the request outcome when the worker has an audit sink."""
         if state.sink is None:
             return
         event.update(
@@ -81,6 +85,7 @@ def pipeline(request, as_json):
     timer_guard = Lock()
 
     def terminate():
+        """Exit the worker if generation is still active when its deadline expires."""
         with timer_guard:
             if armed:
                 log.critical(

@@ -14,6 +14,7 @@ from services.health import health_log
 
 class Listener:
     def __init__(self, directory, master, workers):
+        """Track the master process and the expected number of worker heartbeats."""
         self.directory = Path(directory)
         self.children = Path(f"/proc/{master}/task/{master}/children")
         self.workers = workers
@@ -25,6 +26,7 @@ class Listener:
         self.release = os.getenv("PDF_SERVICE_RELEASE", "3.0")
 
     def poll(self):
+        """Combine worker heartbeat files into a single service health result."""
         reasons = set()
         try:
             children = set(self.children.read_text().split()) - {str(os.getpid())}
@@ -53,11 +55,13 @@ class Listener:
             self.last, self.at = reasons, time.monotonic()
 
     async def run(self):
+        """Refresh the listener's view of worker health continuously."""
         while True:
             self.poll()
             await asyncio.sleep(0.01)
 
     async def __call__(self, scope, receive, send):
+        """Handle ASGI lifecycle events and serve probes independently of PDF rendering."""
         if scope["type"] == "lifespan":
             await receive()
             task = asyncio.create_task(self.run())

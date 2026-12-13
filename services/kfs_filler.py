@@ -14,6 +14,7 @@ from services.table_generator import (
 
 
 def _normalize(value, null_text="NA"):
+    """Format a disclosure for printing and substitute the configured text for blank values."""
     if value is None or isinstance(value, str) and not value.strip():
         return null_text
     if isinstance(value, float) and value.is_integer():
@@ -22,6 +23,7 @@ def _normalize(value, null_text="NA"):
 
 
 def _copy(page, target, original, source, clip, manifest, replacements=()):
+    """Embed a template region after removing text outside it and in replacement cells."""
     # PDF clipping alone leaves invisible source text accessible to extractors.
     # Strip text outside the clip on a private page before embedding its vectors.
     with fitz.open() as cropped:
@@ -45,6 +47,7 @@ def _copy(page, target, original, source, clip, manifest, replacements=()):
 
 @phase("scheduleCompositionMs")
 def _compose_repayment_schedule(doc, original, rows, table, manifest, note_fields, language):
+    """Paginate instalments, repeat template sections and position notes on the schedule pages."""
     source = table["source_page"] - 1
     header, body, notes, footer = [
         fitz.Rect(table[k])
@@ -127,6 +130,7 @@ def _compose_repayment_schedule(doc, original, rows, table, manifest, note_field
 
 
 def fill_kfs(req, templates):
+    """Render the KFS disclosures and repayment schedule and validate the finished PDF."""
     source, mapping = templates.resolve("TW_KFS", req.language)
     manifest = Manifest()
     table = mapping["repayment_table"]

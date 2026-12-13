@@ -6,6 +6,7 @@ from harness import Rig
 
 @pytest.fixture
 def rig(tmp_path, request):
+    """Provide an isolated worker harness and collect its evidence after the scenario."""
     if "HEALTH_STRESS_OUTPUT" not in os.environ:
         pytest.skip("Use python scripts/health_stress.py for the process stress suite")
     r = Rig(tmp_path)

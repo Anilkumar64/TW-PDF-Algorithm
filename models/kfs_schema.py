@@ -19,6 +19,7 @@ Rate = Annotated[
 
 
 def calendar_date(value):
+    """Parse supported date formats and reject impossible calendar days."""
     for pattern, fmt in (
         (r"[0-9]{2}/[0-9]{2}/[0-9]{4}", "%d/%m/%Y"),
         (r"[0-9]{4}-[0-9]{2}-[0-9]{2}", "%Y-%m-%d"),
@@ -30,6 +31,7 @@ def calendar_date(value):
 
 
 def money_input(value):
+    """Convert a bounded, finite amount to Decimal without treating booleans as numbers."""
     if isinstance(value, bool):
         raise ValueError("invalid amount")
     try:
@@ -55,11 +57,13 @@ class RepaymentRow(BaseModel):
     )
     @classmethod
     def monetary_value(cls, value):
+        """Validate supplied instalment amounts while preserving pending cells."""
         return None if value is None else money_input(value)
 
     @field_validator("date")
     @classmethod
     def validate_date(cls, value):
+        """Check the repayment date when Salesforce supplies one."""
         if value is not None:
             calendar_date(value)
         return value
@@ -98,6 +102,7 @@ class KfsData(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def check_disclosures(cls, data):
+        """Normalize blank disclosures and reject nested or oversized values."""
         if not isinstance(data, dict):
             return data
         normalized = {}
@@ -117,6 +122,7 @@ class KfsData(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def validate_disclosure(cls, value, info):
+        """Apply the appropriate count, date or monetary check for each disclosure."""
         if value is None or info.field_name == "borrower_name":
             return value
         if info.field_name == "number_of_epis":
@@ -145,10 +151,12 @@ class KfsRequest(BaseModel):
     @field_validator("language", mode="before")
     @classmethod
     def lower_language(cls, value):
+        """Normalize the KFS language before matching it to a template."""
         return value.strip().lower() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def check_schedule_structure(self):
+        """Enforce row capacity and sequential numbering independently of the declared EPI count."""
         from settings import MAX_KFS_ROWS
 
         # Declared counts are disclosures. Only actual rows consume table capacity.

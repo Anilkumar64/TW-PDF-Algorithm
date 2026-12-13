@@ -10,6 +10,7 @@ from services.template_manager import REGIONAL_LANGUAGES, TemplateManager
 
 @pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
 def test_epi_cycle_grid_stays_below_heading(language):
+    """Check that the repayment cycle grid stays clear of its heading in each language."""
     template, fields, _ = TemplateManager().paths("TW_KFS", language)
     mapping = json.loads(fields.read_bytes())
     epi = mapping["fields"]["epi_amount"]

@@ -15,6 +15,7 @@ MARK_FONT = Path(__file__).resolve().parents[1] / "config/TW_Digital_Application
 
 
 def prepare_application(mapping, values):
+    """Adapt the field map and values for dates, choices and the selected application layout."""
     data = dict(values)
     if "office_co_applicant_name" in mapping["fields"]:
         data.setdefault("office_co_applicant_name", data.get("co_applicant_name"))
@@ -72,6 +73,7 @@ def prepare_application(mapping, values):
 
 
 def render_photos(doc, mapping, data, manifest):
+    """Place validated photos or an NA marker inside the assigned photo frames."""
     for i, coords in enumerate(mapping.get("photos", [])):
         key = "co_applicant_photo" if i else "applicant_photo"
         encoded = data.pop(key, None)

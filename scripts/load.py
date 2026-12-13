@@ -19,6 +19,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "tests/fixtures"
 
 
 def bodies():
+    """Build application and KFS requests from local test fixtures."""
     application = json.loads((FIXTURES / "application-full.json").read_bytes())
     application["requestMetadata"]["hasCoApplicant"] = True
     photo = io.BytesIO()
@@ -69,6 +70,7 @@ def bodies():
 
 
 def main():
+    """Run the requested local workload and summarize the results."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--master-pid", type=int, required=True)
@@ -83,6 +85,7 @@ def main():
     data = bodies()
 
     def send(index):
+        """Alternate between the two document types by request index."""
         request = Request(
             args.url.rstrip("/") + "/generate-pdf?language=hindi",
             data=data[index % 2],

@@ -16,6 +16,7 @@ class PdfValidationError(DocumentError):
 
 
 def check(condition):
+    """Reject generated output when a document integrity check fails."""
     if not condition:
         raise PdfValidationError(
             "PDF_VALIDATION_FAILED", "Generated PDF failed output validation.", 500
@@ -48,6 +49,7 @@ class Manifest:
     extra_pages: int = 0
 
     def relocated(self, index):
+        """Translate an original page index after inserting schedule continuation pages."""
         return index + (
             self.extra_pages
             if self.schedule_page >= 0 and index > self.schedule_page
@@ -56,19 +58,23 @@ class Manifest:
 
 
 def digest(page):
+    """Hash a reduced page rendering for visual comparisons."""
     return hashlib.sha256(
         page.get_pixmap(matrix=fitz.Matrix(0.5, 0.5), alpha=False).samples
     ).digest()
 
 
 def compact(value):
+    """Normalize whitespace before comparing extracted text with expected values."""
     return " ".join(value.split())
 
 
 def check_preserved(original, generated, permitted):
+    """Check that rendering changed only the permitted page regions."""
     # Compare original page content outside the approved overlays. Include one
     # point around each rectangle for raster antialiasing at its boundary.
     def pixels(page):
+        """Rasterize a page in grayscale for pixel comparisons."""
         pix = page.get_pixmap(colorspace=fitz.csGRAY, alpha=False)
         return Image.frombytes("L", (pix.width, pix.height), pix.samples)
 
@@ -80,6 +86,7 @@ def check_preserved(original, generated, permitted):
 
 
 def verify_schedule_geometry(doc, original, manifest, table):
+    """Check schedule page boundaries and cell placement against the recorded layout."""
     source = table["source_page"] - 1
     check(manifest.schedule_page == source)
     header, body, notes, footer = [
@@ -126,6 +133,7 @@ def verify_schedule_geometry(doc, original, manifest, table):
 
 
 def verify_application_fields(page, entries):
+    """Verify application field output within the recorded page regions."""
     # Each static application field appends one text drawing operation. Check its
     # visible ink instead of the font line box, which includes unused leading.
     if not entries:
@@ -156,6 +164,7 @@ def verify_application_fields(page, entries):
 def validate_output(
     data, original, manifest, expected_rows=(), table=None, schedule=None
 ):
+    """Reopen the generated PDF and verify preserved content, fields and schedule integrity."""
     try:
         check(data.startswith(b"%PDF-") and len(data) <= MAX_PDF_BYTES)
         with fitz.open(stream=data, filetype="pdf") as doc:
@@ -203,6 +212,7 @@ def validate_output(
             textpages = {}
 
             def textpage(index):
+                """Reuse the extracted text page across checks on the same PDF page."""
                 if index not in textpages:
                     textpages[index] = doc[index].get_textpage()
                 return textpages[index]

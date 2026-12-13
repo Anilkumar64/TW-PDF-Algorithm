@@ -9,6 +9,7 @@ import sys
 
 
 def stamp(paths):
+    """Capture file metadata for change detection, including missing resources."""
     result = []
     for path in paths:
         try:
@@ -20,6 +21,7 @@ def stamp(paths):
 
 
 def receipt(raw, template, mapping):
+    """Verify the approval against both resource hashes and read its expiry."""
     record = json.loads(raw)
     expires = datetime.fromisoformat(record["expires_at"])
     if not (
@@ -35,10 +37,13 @@ def receipt(raw, template, mapping):
 
 class ResourceMonitor:
     def __init__(self, manager):
+        """Track the latest inspection for each template variant."""
         self.manager = manager
         self.last = {}
 
     def inspect(self, key, paths, fingerprint):
+        """Check resource hashes and approvals and validate changed layouts in an isolated process.
+        """
         pdf, mapping, approval = paths
         present = [s is not None for s in fingerprint]
         details = dict(
@@ -89,6 +94,7 @@ class ResourceMonitor:
             return details, None, False
 
     def registry(self, now):
+        """Update template availability using file changes and current approval expiry."""
         registry = self.manager.cached_document_types()
         for key, initial in self.manager.fingerprints.items():
             kind, lang, single = key

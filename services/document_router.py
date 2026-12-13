@@ -6,6 +6,7 @@ from services.errors import DocumentError
 
 
 def uses_applicant_only(req):
+    """Prefer the explicit co-applicant flag and infer the variant only when it is absent."""
     if req.formType != "TW_APPLICATION_FORM":
         return False
     if req.hasCoApplicant is not None:
@@ -17,6 +18,7 @@ def uses_applicant_only(req):
 
 
 def route_and_generate(req, templates, applicant_only=None):
+    """Dispatch a validated request to the KFS renderer or the appropriate application template."""
     try:
         if isinstance(req, KfsRequest):
             return fill_kfs(req, templates)

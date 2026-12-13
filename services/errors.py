@@ -14,6 +14,8 @@ class DocumentError(Exception):
     """Only fixed messages and trusted resource/field identifiers belong here."""
 
     def __init__(self, code, message, status=422, *, errors=None):
+        """Deduplicate diagnostics by message and prefer details that identify the affected field.
+        """
         details = {}
         for item in errors or [message]:
             detail = item if isinstance(item, ErrorDetail) else ErrorDetail(item, code)
@@ -33,6 +35,7 @@ class OverflowDetail(ErrorDetail):
 
 
 def field_overflow(field, page, language):
+    """Describe a value that cannot fit its cell without exposing the value itself."""
     message = f"Value does not fit field {field} on page {page} ({language.title()})."
     return DocumentError("FIELD_OVERFLOW", OverflowDetail(message, "FIELD_OVERFLOW", field,
                                                           page=page, language=language))

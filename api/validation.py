@@ -23,10 +23,12 @@ class JsonPolicyError(ValueError):
 
 
 def reject_constant(_):
+    """Reject non-finite numeric constants that Python's JSON decoder otherwise accepts."""
     raise JsonPolicyError("Non-finite numbers are not valid JSON.")
 
 
 def unique_keys(pairs):
+    """Reject repeated object keys before a later value can overwrite an earlier one."""
     result = dict(pairs)
     if len(pairs) != len(result):
         raise JsonPolicyError("JSON object contains a duplicate key.")
@@ -34,6 +36,7 @@ def unique_keys(pairs):
 
 
 async def read_body(request):
+    """Bound the request size using both the declared length and the bytes received."""
     declared = request.headers.get("content-length")
     if declared is not None and (
         not declared.isdecimal()
@@ -50,6 +53,7 @@ async def read_body(request):
 
 
 def parse_json(raw, issues=None):
+    """Decode the request and collect recoverable JSON errors for field-level reporting."""
     try:
         return json.loads(
             raw,
@@ -80,6 +84,7 @@ def parse_json(raw, issues=None):
 
 
 def validation_message(error, model, envelope):
+    """Translate a model error into a diagnostic using the caller's field names."""
     # Report only server-defined names. Pydantic locations can contain arbitrary
     # client keys and union branch names, neither of which belongs in a response.
     loc = error["loc"]
@@ -153,6 +158,7 @@ def application_diagnostics(body):
 
 
 def kfs_row_diagnostics(body):
+    """Collect repayment cell errors with the corresponding Salesforce row paths."""
     schedule = body.get("repaymentSchedule")
     rows = schedule.get("installments") if isinstance(schedule, dict) else None
     if not isinstance(rows, list) or len(rows) > MAX_KFS_ROWS:
@@ -181,6 +187,7 @@ def kfs_row_diagnostics(body):
 
 
 def validate_request(raw, request):
+    """Combine syntax and field errors so recovered JSON never reaches the renderer."""
     issues = []
     body = parse_json(raw, issues)
     try:
@@ -203,6 +210,7 @@ def validate_request(raw, request):
 
 
 def validate(body, request):
+    """Normalize the document envelope and validate it against the selected request model."""
     salesforce_kfs = isinstance(body, dict) and "metadata" in body
     envelope = "metadata" if salesforce_kfs else None
     if isinstance(body, dict) and "requestMetadata" in body:

@@ -22,6 +22,7 @@ from test_service import payload
     ],
 )
 def test_insurance_total_cell(client, language, total, expected, route):
+    """Verify the printed insurance total in its mapped cell for each response format."""
     body = payload("kfs", language)
     fees = body["feeAndCharges"]
     fees["hdfcInsurance"]["amountExcludingGST"] = 900
