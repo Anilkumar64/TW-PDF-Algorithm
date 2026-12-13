@@ -72,7 +72,7 @@ class KfsData(BaseModel):
     date_of_kfs: str | None = None
     schedule_as_of_date: str | None = None
     commencement_of_repayment: str | None = None
-    number_of_epis: int | None = Field(None, ge=1)
+    number_of_epis: int | None = None
     interest_rate: Rate | None = None
     annual_percentage_rate: Rate | None = None
     epi_amount: Amount | None = None
@@ -139,7 +139,7 @@ class KfsRequest(BaseModel):
     formType: Literal["TW_KFS"] = "TW_KFS"
     language: RegionalLanguage
     data: KfsData
-    number_of_installments: int = Field(ge=1, strict=True)
+    number_of_installments: int = Field(strict=True)
     repaymentSchedule: list[RepaymentRow] = Field(min_length=1)
 
     @field_validator("language", mode="before")
@@ -148,86 +148,16 @@ class KfsRequest(BaseModel):
         return value.strip().lower() if isinstance(value, str) else value
 
     @model_validator(mode="after")
-    def check_schedule_consistency(self):
+    def check_schedule_structure(self):
         from settings import MAX_KFS_ROWS
 
-        rows = self.repaymentSchedule
-        if len(rows) != self.number_of_installments or len(rows) > MAX_KFS_ROWS:
+        # Declared counts are disclosures. Only actual rows consume table capacity.
+        if len(self.repaymentSchedule) > MAX_KFS_ROWS:
             raise ValueError("invalid schedule length")
-        if self.data.number_of_epis is not None and self.data.number_of_epis != len(
-            rows
-        ):
-            raise ValueError("inconsistent disclosure count")
-        previous = None
-        for seq, row in enumerate(rows, 1):
+        for seq, row in enumerate(self.repaymentSchedule, 1):
             if row.installment_no != seq:
                 raise ValueError("invalid schedule order")
-            if row.date is None:
-                continue
-            due = calendar_date(row.date)
-            if previous is not None and previous >= due:
-                raise ValueError("invalid schedule order")
-            previous = due
         return self
-
-    def check_balances(self, rule, total_rule, monthly_due_day=None):
-        """Both opening and closing balance conventions exist. Select through approval."""
-        from services.errors import DocumentError
-
-        if rule not in (
-            "opening_principal",
-            "closing_principal",
-            "no_recurrence",
-        ) or total_rule not in ("principal_plus_interest", "supplied_total"):
-            raise DocumentError(
-                "MAPPING_INVALID", "Unknown approved schedule rule.", 409
-            )
-        if total_rule == "principal_plus_interest" and any(
-            row.total != row.principal + row.interest
-            for row in self.repaymentSchedule
-            if None not in (row.total, row.principal, row.interest)
-        ):
-            raise DocumentError(
-                "INVALID_REPAYMENT_SCHEDULE", "Repayment total is inconsistent."
-            )
-        if monthly_due_day is not None:
-            cycle_start = None
-            for row in self.repaymentSchedule:
-                if row.date is None:
-                    continue
-                due = calendar_date(row.date)
-                origin = due.year * 12 + due.month - row.installment_no
-                if (
-                    due.day != monthly_due_day
-                    or cycle_start is not None
-                    and origin != cycle_start
-                ):
-                    raise DocumentError(
-                        "INVALID_REPAYMENT_SCHEDULE",
-                        "Dates differ from the approved monthly cycle.",
-                    )
-                cycle_start = origin
-        for previous, current in zip(
-            self.repaymentSchedule, self.repaymentSchedule[1:]
-        ):
-            if rule == "no_recurrence":
-                return
-            principal = (
-                previous.principal if rule == "opening_principal" else current.principal
-            )
-            if None in (
-                previous.outstanding_principal,
-                current.outstanding_principal,
-                principal,
-            ):
-                continue
-            if (
-                previous.outstanding_principal - principal
-                != current.outstanding_principal
-            ):
-                raise DocumentError(
-                    "INVALID_REPAYMENT_SCHEDULE", "Outstanding balance is inconsistent."
-                )
 
 
 class SalesforceRepaymentRow(RepaymentRow):

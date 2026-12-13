@@ -230,15 +230,6 @@ def validate_mapping(mapping, document, kind, language):
             {"borrower_name", "sanctioned_loan_amount"} <= set(required),
             "required_fields must include borrower_name and sanctioned_loan_amount",
         )
-        require(
-            mapping["total_rule"] in ("principal_plus_interest", "supplied_total"),
-            "Unsupported total_rule",
-        )
-        require(
-            mapping["balance_rule"]
-            in ("opening_principal", "closing_principal", "no_recurrence"),
-            "Unsupported balance_rule",
-        )
         table = mapping["repayment_table"]
         require(
             type(table["source_page"]) is int

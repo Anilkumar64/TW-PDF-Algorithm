@@ -543,7 +543,6 @@
     "apr_sanction",
     "schedule_as_of_date"
   ],
-  "balance_rule": "opening_principal",
   "repayment_table": {
     "source_page": 6,
     "header_rect": [
@@ -615,6 +614,5 @@
   },
   "schema_version": 2,
   "mapping_version": "malayalam-original-review-1-additional-fee-v1-apr-center-v1-disclosure-center-v1-charge-center-v1-schedule-center-v1-consent-v1-bold-rows-v1-prepared-regular-consent",
-  "template_sha256": "14009a752c326de4502ed80820ec6faa5a583e5f22e3af9e62c132fadc9c3faa",
-  "total_rule": "principal_plus_interest"
+  "template_sha256": "14009a752c326de4502ed80820ec6faa5a583e5f22e3af9e62c132fadc9c3faa"
 }

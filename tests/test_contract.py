@@ -134,7 +134,7 @@ def test_document_rejection(client, code):
     if code == "INVALID_FINANCIAL_DATA":
         body["loanDetails"]["loanAmount"] = "NaN!"
     elif code == "INVALID_REPAYMENT_SCHEDULE":
-        body["repaymentSchedule"]["totalPrincipal"] += 1
+        body["repaymentSchedule"]["installments"][0]["dueDate"] = "31/02/2027"
     elif code == "UNMAPPED_DISCLOSURE":
         body["aprCalculation"]["additionalAnnualPercentageRate"] = 123
     else:

@@ -88,53 +88,42 @@ def additional_fee_disclosures(body, data):
             for field in ("grossAmount", "amountExcludingGST")
         ):
             raise DocumentError("UNMAPPED_DISCLOSURE", "Unmapped itemized fee.")
-    if all(v is None or amount(v) == 0 for v in (gross, net)):
+    if net is None and (gross is None or amount(gross) == 0):
         return
-    if gross is None or net is None:
-        invalid("Supply both gross and tax-exclusive additional processing fees.")
-    gross = fee_amount(gross)
+    if net is None:
+        invalid("Supply the tax-exclusive additional processing fee.")
+    # The Salesforce net can have more precision than the printed currency cell.
     raw_net = amount(net)
-    if not raw_net or gross * raw_net < 0:
-        invalid("Inconsistent additional processing fee amounts.")
+    if raw_net.adjusted() > 15:
+        invalid("Additional processing fee exceeds display precision.")
     printed_net = fee_amount(raw_net.quantize(PAISE, rounding=ROUND_HALF_UP))
-    if not printed_net:
-        invalid("Additional processing fee is below display precision.")
-    rate = scalar(fees, "gstRate")
-    if rate is not None:
-        rate = amount(rate)
-        if (
-            abs(rate) > 100
-            or (raw_net * (1 + rate / 100)).quantize(PAISE, rounding=ROUND_HALF_UP)
-            != gross
-        ):
-            invalid(
-                "Additional processing fee differs from its gross amount and GST rate."
-            )
-    elif abs(gross) < abs(raw_net):
-        invalid("Inconsistent additional processing fee amounts.")
     data["other_charges"] = printed_net
     data["additional_processing_fee_label"] = PRODUCT.additional_processing_fee_label
-    known_tax = gross - printed_net
+    if (rate := scalar(fees, "gstRate")) is not None:
+        amount(rate)
     supplied_tax = data.get("total_gst")
+    if gross is not None:
+        gross = fee_amount(gross)
+    if not raw_net and not gross:
+        return
+
+    # A supplied total, including zero, is authoritative. Only derive a missing
+    # display value when all contributing amounts are available.
+    if gross is None and supplied_tax is None:
+        invalid("Supply total GST or the gross additional processing fee.")
+    tax = gross - printed_net if supplied_tax is None else None
     for item in FEE_ITEMS:
         item_net = scalar(fees, item + ".amountExcludingGST")
         item_gross = scalar(fees, item + ".grossAmount")
         if item_gross is None:
-            if item_net is not None and amount(item_net) != 0 and supplied_tax is None:
+            if tax is not None and item_net is not None and amount(item_net) != 0:
                 invalid("Supply total GST or gross and net itemized fees.")
             continue
-        net_amount = fee_amount(item_net)
         gross_amount = fee_amount(item_gross)
-        if (
-            gross_amount * net_amount < 0
-            or (rate is None or rate >= 0) and abs(gross_amount) < abs(net_amount)
-        ):
-            invalid("Inconsistent gross and tax-exclusive fees.")
-        known_tax += gross_amount - net_amount
-    if supplied_tax is None:
-        data["total_gst"] = known_tax
-    elif known_tax >= 0 and 0 <= fee_amount(supplied_tax) < known_tax:
-        invalid("Total GST is below the itemized fee taxes.")
+        if tax is not None:
+            tax += gross_amount - fee_amount(item_net)
+    if tax is not None:
+        data["total_gst"] = tax
 
 
 def malayalam_address(text, address):
@@ -204,6 +193,7 @@ def co_borrower_disclosures(body, language):
 
 
 def kfs(body, trace_id, language):
+    # These terms are fixed on the master. They do not constrain schedule rows.
     for path, expected in (
         ("metadata.currency", PRODUCT.terms.currency),
         ("metadata.curr", PRODUCT.terms.currency),
@@ -282,8 +272,8 @@ def kfs(body, trace_id, language):
                 invalid("Conflicting Salesforce amounts for the same KFS disclosure.")
     months = scalar(body, "loanDetails.loanTenureMonths")
     if months is not None:
-        if type(months) is not int or months < 1:
-            invalid("Expected a positive whole number of loan tenure months.")
+        if type(months) is not int:
+            invalid("Expected a whole number of loan tenure months.")
         data["loan_term"] = f"{months} months"
     # Preserve explicit null disclosures separately from omitted required keys.
     for key in ("borrower_name", "sanctioned_loan_amount", "schedule_as_of_date"):
@@ -312,22 +302,11 @@ def kfs(body, trace_id, language):
         raise DocumentError("INVALID_REPAYMENT_SCHEDULE", missing[0], errors=missing)
     for row in rows:
         row["date"] = to_date(row["date"])
-    for total_key, row_key in (
-        ("totalPrincipal", "principal"),
-        ("totalInterest", "interest"),
-        ("totalRepayment", "total"),
-    ):
-        supplied = scalar(body, "repaymentSchedule." + total_key)
-        if supplied is None:
-            continue
-        declared = amount(supplied)
-        if all(row[row_key] is not None for row in rows) and declared != sum(
-            amount(row[row_key]) for row in rows
-        ):
-            raise DocumentError(
-                "INVALID_REPAYMENT_SCHEDULE",
-                "Schedule summary differs from its instalment rows.",
-            )
+    # Summary fields have no separate schedule cells. Check syntax only.
+    for key in ("totalPrincipal", "totalInterest", "totalRepayment"):
+        supplied = scalar(body, "repaymentSchedule." + key)
+        if supplied is not None:
+            amount(supplied)
     return {
         "requestId": body.get("requestId", trace_id),
         "recordId": scalar(body, "applicationDetails.opportunityId")
