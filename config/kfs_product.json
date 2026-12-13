@@ -24,6 +24,7 @@
     "processing_fee": "feeAndCharges.processingFee.amountExcludingGST",
     "documentation_charges": "feeAndCharges.documentCharges.amountExcludingGST",
     "cpp_charges": "feeAndCharges.cppInsurance.amountExcludingGST",
+    "insurance_charges": "feeAndCharges.totalInsuranceValue",
     "hdfc_life_insurance": "feeAndCharges.hdfcInsurance.amountExcludingGST",
     "tata_aig_insurance": "feeAndCharges.aigInsurance.amountExcludingGST",
     "stamp_duty": "feeAndCharges.stampCharges.amount",

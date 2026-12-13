@@ -186,6 +186,21 @@
       "alignment": "center",
       "vertical_alignment": "middle"
     },
+    "insurance_charges": {
+      "type": "textbox",
+      "page": 1,
+      "rect": [
+        433.95001220703125,
+        697.1007690429688,
+        561.0,
+        712.1007690429688
+      ],
+      "required": false,
+      "format": "currency",
+      "alignment": "center",
+      "vertical_alignment": "middle",
+      "null_policy": "na"
+    },
     "hdfc_life_insurance": {
       "type": "textbox",
       "page": 1,
