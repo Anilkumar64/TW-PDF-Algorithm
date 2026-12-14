@@ -25,6 +25,11 @@ def get(obj, path):
     return obj
 
 
+def blank(value):
+    """Distinguish absent or whitespace-only text from explicit zero and false."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
 def scalar(obj, path):
     """Read a leaf field and reject arrays or objects in place of a single value."""
     value = get(obj, path)

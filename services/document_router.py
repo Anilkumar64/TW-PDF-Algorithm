@@ -1,4 +1,6 @@
 import pymupdf
+from adapters.salesforce_topup import AnnexureRequest
+from services.topup_filler import fill_annexure
 from models.kfs_schema import KfsRequest
 from services.kfs_filler import fill_kfs
 from services.pdf_filler import fill_pdf
@@ -18,8 +20,10 @@ def uses_applicant_only(req):
 
 
 def route_and_generate(req, templates, applicant_only=None):
-    """Dispatch a validated request to the KFS renderer or the appropriate application template."""
+    """Dispatch a validated request to its application, KFS or annexure renderer."""
     try:
+        if isinstance(req, AnnexureRequest):
+            return fill_annexure(req, templates)
         if isinstance(req, KfsRequest):
             return fill_kfs(req, templates)
         if req.formType != "TW_APPLICATION_FORM":

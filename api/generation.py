@@ -15,6 +15,7 @@ import uuid
 
 from anyio import from_thread
 from fastapi.responses import JSONResponse, Response
+from adapters.salesforce_topup import TOPUP_TYPE, TERMS_TYPE
 
 from api.validation import read_body, validate_request
 from models.schemas import GeneratePdfBase64Response
@@ -150,7 +151,7 @@ def pipeline(request, as_json):
         pdf_headers = {**headers, "X-Template-SHA256": event["template_sha256"],
                        "X-Mapping-SHA256": event["mapping_sha256"]}
         reference = req.recordId or request_id
-        document_label = "KFS"
+        document_label = {TOPUP_TYPE: "Top_Up_TC", TERMS_TYPE: "Terms_Conditions"}.get(req.formType, "KFS")
         if req.formType == "TW_APPLICATION_FORM":
             event["application_variant"] = "applicant_only" if applicant_only else "with_co_applicant"
             document_label = "Application_Applicant" if applicant_only else "Application_Joint"

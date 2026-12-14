@@ -1,0 +1,147 @@
+{
+  "metadata": {
+    "sourceSystem": "SFDC",
+    "documentType": "TWO_WHEELER_LOAN__ANNEXURE",
+    "documentName": "Terms and Conditions - Annexure 1 and Key Facts Statement",
+    "PreferredLanguage": "english",
+    "loanApplicationId": "006TEST000012345",
+    "webtopId": "TW-DEMO-260014",
+    "generatedDate": "2026-12-14",
+    "currency": "INR"
+  },
+  "applicationDetails": {
+    "placeOfExecution": "Chennai",
+    "dateOfExecution": "2026-12-14",
+    "kfsReferenceNumber": "KFS-123",
+    "webtopId": "TW-DEMO-260014",
+    "opportunityId": "006TEST000012345",
+    "createdDate": "2026-12-12",
+    "kfsGenerationDate": "2026-12-14"
+  },
+  "borrowerDetails": {
+    "name": "Asha Rao",
+    "constitution": "Individual",
+    "residentialAddress": {
+      "addressLine1": "24 Lake View Road",
+      "addressLine2": "Flat 401",
+      "landmark": "Near Central Park",
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "pincode": "600001"
+    },
+    "mobileNumber": "0000000000"
+  },
+  "coBorrowerDetails": {
+    "name": "Kiran Rao",
+    "constitution": "Individual",
+    "residentialAddress": {
+      "addressLine1": "38 Lake View Road",
+      "addressLine2": "Flat 401",
+      "landmark": "Near Central Park",
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "pincode": "600001"
+    }
+  },
+  "customerAcceptance": {
+    "consentIpAddress": "192.0.2.38",
+    "consentDateTime": "2026-12-14T10:25:40+05:30",
+    "isESigned": false,
+    "customerName": "Asha Rao",
+    "mobileNumber": "0000000000",
+    "ipAddress": null,
+    "eSignDateTime": null
+  },
+  "financedAssetDetails": {
+    "vehicleModel": "Honda Activa 125 Disc",
+    "engineNumber": "DEMOENG000123",
+    "chassisNumber": "DEMOCHASSIS000456",
+    "assetCost": 108550,
+    "dealerCode": "DLR-305",
+    "dealerName": "Example Motors",
+    "expectedDateOfDelivery": "2026-12-17"
+  },
+  "loanDetails": {
+    "loanAmount": 85500,
+    "loanTenureMonths": 36,
+    "interestRate": 20.52,
+    "emiAmount": 3202,
+    "repaymentMode": "NACH",
+    "netDisbursementAmount": null,
+    "totalInterest": null,
+    "totalAmountPaidByBorrower": null,
+    "brokenPeriodInterest": 125,
+    "loanAmountInWords": "Eighty five thousand five hundred",
+    "numberOfAdvanceEMIs": 0,
+    "advanceEMIAmount": 0,
+    "emiStartDate": "2027-01-04",
+    "totalDownPayment": 23050
+  },
+  "aprCalculation": {
+    "annualPercentageRate": 23.75,
+    "calculatedAPR": null
+  },
+  "arbitrationDetails": {
+    "placeOfArbitration": "Chennai",
+    "jurisdiction": "Delhi"
+  },
+  "feeAndCharges": {
+    "processingFee": {
+      "grossAmount": 1770.0,
+      "amountExcludingGST": 1500
+    },
+    "additionalProcessingFee": {
+      "grossAmount": 500,
+      "amountExcludingGST": 423.728813559322
+    },
+    "documentCharges": {
+      "grossAmount": 413.0,
+      "amountExcludingGST": 350
+    },
+    "cppInsurance": {
+      "grossAmount": 236.0,
+      "amountExcludingGST": 200
+    },
+    "stampCharges": {
+      "amount": 250
+    },
+    "bpiCharges": 125,
+    "ihoInsurance": {
+      "grossAmount": null
+    },
+    "insuranceCharges": {
+      "grossAmount": 1593.0,
+      "amountExcludingGST": 1350
+    },
+    "hdfcLifeInsurance": {
+      "grossAmount": 826.0,
+      "amountExcludingGST": 700
+    },
+    "tataAigGeneralInsurance": {
+      "grossAmount": 531.0,
+      "amountExcludingGST": 450
+    }
+  },
+  "otherDeductions": {
+    "totalInsuranceValue": 1350,
+    "stampCharges": 250,
+    "totalSubvention": 0,
+    "totalDeductions": null
+  },
+  "insuranceAndThirdPartyCharges": {
+    "lifeInsurancePremium": 700,
+    "generalInsurancePremium": 450,
+    "ihoInsuranceValue": null,
+    "cppInsuranceValue": 200
+  },
+  "conditionalInformation": {
+    "kfsCutOffDate": null,
+    "kfsCutOffDateV2": null,
+    "kfsCutOffDateV4": null,
+    "kfsCutOffDateV5": null,
+    "kfsCutOffDateV6": null,
+    "emiDateCycleDisplayCheck1": null,
+    "emiDateCycleDisplayCheck2": null,
+    "labelChange": null
+  }
+}

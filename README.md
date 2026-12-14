@@ -1,8 +1,8 @@
 # Two-wheeler PDF service
 
-Salesforce sends a loan application or Key Facts Statement (KFS) as JSON. This Python service selects a regional PDF template, places the supplied values, verifies the result and returns the document in the same HTTP request. In production, the service commits a signed audit event before releasing the PDF.
+Salesforce sends a loan application, Key Facts Statement (KFS), standard T&C annexure or Top-Up annexure as JSON. This Python service selects a regional PDF template, places the supplied values, verifies the result and returns the document in the same HTTP request. In production, the service commits a signed audit event before releasing the PDF.
 
-**Two choices control the output.** The JSON identifies the document and applicants. The URL selects the language and whether the caller receives PDF bytes or Base64 JSON.
+**Two choices control the output.** The JSON identifies the document and applicants. The URL selects PDF bytes or Base64 JSON. Both annexures select their language in metadata.
 
 [Run locally](#run-locally) · [API contract](#api-contract) · [Trace a request](#trace-a-request) · [Change a field](#change-a-field) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Tests](#tests) · [Deployment](#deployment)
 
@@ -47,7 +47,7 @@ curl -fsS -H "X-API-Key: $PDF_API_KEY" "$BASE/ready" -o "$OUT/ready.json"
 
 A healthy response looks like `{"status":"UP","reasons":[]}`. The saved `ready.json` lists the available templates and mappings. A browser visit to `/` returns 404 because the service has no home page.
 
-### 3. Generate all three document variants
+### 3. Generate KFS and both application variants
 
 This Bash function sends the exact fixture file as the POST body. Its arguments are the fixture name, route, language and local output filename.
 
@@ -110,19 +110,47 @@ For Salesforce or Postman, send `Content-Type: application/json` and the service
 
 | Output | Salesforce selector | Complete request body |
 |---|---|---|
+| Standard T&C | `metadata.documentType = "TWO_WHEELER_LOAN__ANNEXURE"` | [Standard T&C example](tests/fixtures/terms.json) |
+| Top-Up T&C | `metadata.documentType = "TWO_WHEELER_TOPUP_LOAN_Annexure"` | [Top-Up example](tests/fixtures/topup-english-charges.json) |
 | KFS | `metadata.documentType = "TWO_WHEELER_LOAN_KFS"` | [kfs.json](tests/fixtures/kfs.json) |
 | Applicant only | `requestMetadata.formType = "DIGITAL_APPLICATION_FORM"` and `requestMetadata.hasCoApplicant = false` | [tw-digital-application.json](tests/fixtures/tw-digital-application.json) |
 | Applicant and one co-applicant | Same form type, `requestMetadata.hasCoApplicant = true` and populated `coApplicant` | [application-full.json](tests/fixtures/application-full.json) uses automatic selection |
 
 **Send an explicit JSON boolean for new application requests.** With `true`, supply the co-applicant details and name under `coApplicant.applicant`. With `false`, the service ignores the co-applicant section. If the flag is absent, the router checks the mapped co-applicant values. This is why the joint example works without a flag. A top-level `hasCoApplicant`, `null` or the string `"false"` is invalid in a Salesforce application.
 
+### Send a standard T&C annexure
+
+POST the [standard request](tests/fixtures/terms.json) to `/generate-pdf` or `/generate-pdf-base64` with `X-API-Key` and `Content-Type: application/json`. Use the double underscore in `TWO_WHEELER_LOAN__ANNEXURE`. Set `metadata.PreferredLanguage` to English or one of the ten regional languages and `metadata.currency` to `INR`. Check `documentTypes.TW_TERMS.availability` on `/ready`.
+
+For each mapped leaf, an explicit JSON null prints `NA`. Omitted fields retain the template, including existing placeholders, unless an alternate source is provided. An absent or null parent has no supplied child fields. Set individual child values to null to print `NA`. Loan tenure supplies the monthly EPI count. Use the net-of-GST fee fields. Arbitration and jurisdiction are independent city choices. Eight cells have no source and keep the original template.
+
+Optional extensions need confirmation from the document owner before rollout.
+
+- `customerAcceptance.borrowerSignatureBase64` and `coBorrowerSignatureBase64` take raw Base64 PNG or JPEG images. A name or consent flag alone never produces a signature. The service places supplied images without verifying the signer's identity.
+- `collaborativeLendingDetails` accepts `originatingREWithFundingProportion`, `partnerREWithFundingProportion` and `blendedInterestRate`.
+- Bengali, English, Gujarati, Marathi and Odia support `feeAndCharges.additionalFeeRow` with `serialNumber`, `label`, `lenderFrequency`, `lenderAmountExcludingGST`, `thirdPartyFrequency` and `thirdPartyAmountExcludingGST`.
+- The other six editions support `feeAndCharges.additionalContingentCharge1` and `additionalContingentCharge2` with `serialNumber`, `label` and `disclosure`. Supplying the wrong extra row layout returns HTTP 422.
+
+### Send a Top-Up annexure
+
+POST to `/generate-pdf` or `/generate-pdf-base64` without a language query parameter. Set `metadata.PreferredLanguage` to English or any of the ten regional languages below. The server accepts `preferredLanguage` as an alias, trims whitespace and ignores case in the value. Missing, unsupported or conflicting languages return HTTP 422. Use `metadata.currency = "INR"`. The Salesforce document type selects the annexure even when `documentName` is “Key Facts Statement”.
+
+```bash
+curl --fail-with-body --silent --show-error \
+  -H "X-API-Key: $PDF_API_KEY" -H 'Content-Type: application/json' \
+  --data-binary @tests/fixtures/topup-english-charges.json \
+  "$BASE/generate-pdf" -o "$OUT/topup.pdf"
+```
+
+Check `documentTypes.TW_TOP_UP.availability` on `/ready`. Top-Up uses 44 configured placements including the two city marks. Missing values print as `NA`. Execution place, vehicle registration and post-disbursal charges have no source in the supplied contract. The optional `feeAndCharges.otherCharges` and `otherPenalCharges` fields supply the two additional disclosure rows. Confirm these extensions and the additional processing fee placement with the document owner before release. The lender fee uses `additionalProcessingFee.amountExcludingGST`. A nonzero gross amount alone cannot supply this cell.
+
 ### Choose a language
 
 The current templates cover **Assamese, Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Tamil and Telugu**. Use lowercase names such as `?language=odia`. KFS accepts only these ten. The application model recognizes English, but this checkout has no English application template.
 
-For Salesforce requests, the adapter also reads top-level `language`, the envelope's `language` and, for KFS, `metadata.PreferredLanguage`. All supplied non-null choices must agree after trimming and lowercasing. Omit unused language keys. Check `documentTypes.TW_KFS.availability` in `/ready` for KFS. Under `TW_APPLICATION_FORM`, use `availability` for joint forms and `applicantOnlyAvailability` for individual forms.
+For KFS and Digital Application requests, the adapter also reads top-level `language`, the envelope's `language` and, for KFS, `metadata.PreferredLanguage`. All supplied non-null choices must agree after trimming and lowercasing. Omit unused language keys. Check `documentTypes.TW_KFS.availability` in `/ready` for KFS. Under `TW_APPLICATION_FORM`, use `availability` for joint forms and `applicantOnlyAvailability` for individual forms.
 
-The API also accepts a flat internal request with `formType`, `language` and `data` in the body. The query-language adapter applies to Salesforce envelopes. Keep the two formats separate.
+For KFS and Digital Application forms, the API also accepts a flat internal request with `formType`, `language` and `data` in the body. The query-language adapter applies to Salesforce envelopes. Keep the two formats separate.
 
 ### Read the result
 
@@ -142,6 +170,8 @@ flowchart TD
     C --> D[Map Salesforce fields and validate request]
     D --> E{Document router}
     E -->|Application| F[Choose individual or joint template]
+    E -->|Standard T&C or Top-Up| T[Fill annexure and mark legal selections]
+    T --> I
     E -->|KFS| G[Fill disclosures and paginate instalments]
     F --> H[Place fields, ticks and photos]
     H --> I[Verify generated PDF]
@@ -161,6 +191,7 @@ flowchart TD
 | Selection | [Document router](services/document_router.py), [template manager](services/template_manager.py) | Resolve the document, language and variant to a checked template and matching layout. |
 | Application | [PDF filler](services/pdf_filler.py), [application layout](services/application_layout.py), [script rendering](services/application_script.py) | Use PyMuPDF for PDF placement, regional text handling and marks. Prepare photos with Pillow. |
 | KFS | [KFS filler](services/kfs_filler.py), [table generator](services/table_generator.py), [product configuration](config/TATA-TW-Journey/kfs_product.json) | Populate disclosures, construct schedule tables with ReportLab and compose continuation pages with PyMuPDF. |
+| Both T&C annexures | [Salesforce adapter](adapters/salesforce_topup.py), [annexure filler](services/topup_filler.py) | Resolve metadata and disclosures, replace verified placeholders and place values in the selected edition. |
 | Verification | [PDF validator](services/pdf_validator.py) | Reopen the bytes and check limits, page structure, recorded placements, preserved content and applicable schedule geometry. |
 | Delivery | [Generation pipeline](api/generation.py), [audit sink](services/audit.py) | Prepare the response, sign and persist the outcome when enabled, then release the generation slot. |
 
@@ -174,7 +205,7 @@ flowchart TD
 4. **Changed master or mapping** — Validate the pair and review the rendered result. A changed master needs a matching `template_sha256` in its map. An approval receipt binds both hashes to a reviewer and a timezone-aware expiry. Obtain fresh review when either file changes.
 5. **Verify** — Run the relevant tests below, generate a PDF for the affected edition, compare it with the input and inspect the page visually. Automated checks cannot establish the correctness of regional wording.
 
-The TATA two-wheeler journey keeps PDFs in [templates/TATA-TW-Journey/](templates/TATA-TW-Journey/) and matching field maps, fonts and product rules in [config/TATA-TW-Journey/](config/TATA-TW-Journey/). [core/tw_paths.py](core/tw_paths.py) defines the shared paths. The `TW-Terms&Conditions` and `TW-Top-Up T&C` folders contain PDF templates only. The API currently generates KFS and Digital Application Forms.
+The TATA two-wheeler journey keeps PDFs in [templates/TATA-TW-Journey/](templates/TATA-TW-Journey/) and matching field maps, fonts and product rules in [config/TATA-TW-Journey/](config/TATA-TW-Journey/). [core/tw_paths.py](core/tw_paths.py) defines the shared paths. The `TW-Top-Up T&C` folder has a template and a mapping for each of 11 languages. The `TW-Terms&Conditions` folder has 11 separate standard editions with 55 placements each.
 
 For example, the Telugu KFS pair is [the blank PDF](templates/TATA-TW-Journey/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu.pdf) and [its field map](config/TATA-TW-Journey/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu_fields.json). Application files live under `TW_Digital_Application_Form/` in separate `with Applicant` and `with Co-Applicant` subfolders. [TemplateManager.paths](services/template_manager.py) defines the exact filenames.
 

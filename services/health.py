@@ -60,6 +60,7 @@ class Health:
             from services.template_manager import (
                 APP_FORM_TYPE,
                 KFS_FORM_TYPE,
+                TOPUP_TYPE, TERMS_TYPE, LANGUAGES,
                 REGIONAL_LANGUAGES,
             )
 
@@ -68,11 +69,13 @@ class Health:
             self.registry = self.monitor.registry(self.manager.wall_now())
             for kind, variant in (
                 (KFS_FORM_TYPE, "availability"),
+                (TOPUP_TYPE, "availability"),
+                (TERMS_TYPE, "availability"),
                 (APP_FORM_TYPE, "availability"),
                 (APP_FORM_TYPE, "applicantOnlyAvailability"),
             ):
                 states = self.registry[kind][variant]
-                for lang in REGIONAL_LANGUAGES:
+                for lang in (LANGUAGES if kind in (TOPUP_TYPE, TERMS_TYPE) else REGIONAL_LANGUAGES):
                     if states.get(lang) != "READY":
                         info_key = (
                             "applicantOnlyResources"

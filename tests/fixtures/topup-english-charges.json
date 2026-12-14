@@ -1,0 +1,151 @@
+{
+  "metadata": {
+    "sourceSystem": "SFDC",
+    "documentType": "TWO_WHEELER_TOPUP_LOAN_Annexure",
+    "PreferredLanguage": "english",
+    "documentName": "Key Facts Statement",
+    "loanApplicationId": null,
+    "applicantId": null,
+    "webtopId": "TW-DEMO-260014",
+    "generatedDate": null,
+    "currency": "INR"
+  },
+  "applicationDetails": {
+    "opportunityId": null,
+    "webtopId": "TW-DEMO-260014",
+    "createdDate": null,
+    "requiredLoanAmount": null,
+    "requiredLoanAmountInWords": null,
+    "requiredLoanTenureMonths": null,
+    "requiredLoanInterestRate": null,
+    "emiAmount": null,
+    "emiStartDate": null,
+    "totalDownPayment": null,
+    "dealerName": null,
+    "dealerCode": "DLR-305",
+    "loanPurpose": null,
+    "loanPurposeOtherReason": null,
+    "dateOfExecution": "2026-12-14",
+    "documentDate": null
+  },
+  "borrowerDetails": {
+    "applicantId": null,
+    "applicantName": "Asha Rao",
+    "accountRecordType": "Individual",
+    "residentialAddress": {
+      "addressLine1": "24 Lake View Road",
+      "addressLine2": "Flat 401",
+      "landmark": "Near Central Park",
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "pincode": "600001"
+    },
+    "mobileNumber": null,
+    "arbitrationJurisdiction": "Chennai"
+  },
+  "coApplicantDetails": {
+    "applicantId": null,
+    "applicantName": "Kiran Rao",
+    "accountRecordType": "Individual",
+    "residentialAddress": {
+      "addressLine1": "38 Lake View Road",
+      "addressLine2": "Flat 401",
+      "landmark": "Near Central Park",
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "pincode": "600001"
+    }
+  },
+  "customerAcceptance": {
+    "isESigned": null,
+    "consentDateTimeIST": "2026-12-14T10:25:40+05:30",
+    "eSignDateTime": null,
+    "ipAddress": "192.0.2.38",
+    "mobileNumber": null
+  },
+  "loanDetails": {
+    "loanAmount": 85500,
+    "loanTenureMonths": 36,
+    "interestRate": 20.52,
+    "emiAmount": 3202,
+    "repaymentMode": null,
+    "netDisbursementAmount": null,
+    "totalInterest": null,
+    "totalAmountPaidByBorrower": null,
+    "brokenPeriodInterest": 125
+  },
+  "financedAssetDetails": {
+    "vehicleModel": "Honda Activa 125 Disc",
+    "engineNumber": "DEMOENG000123",
+    "chassisNumber": "DEMOCHASSIS000456",
+    "assetCost": 108550,
+    "deliveryOrderGenerationDate": null,
+    "numberOfAdvanceEMIs": null,
+    "advanceEMIAmount": null
+  },
+  "feeAndCharges": {
+    "processingFee": {
+      "grossAmount": 1770.0,
+      "amountExcludingGST": 1500
+    },
+    "additionalProcessingFee": {
+      "grossAmount": 500,
+      "amountExcludingGST": 423.728813559322,
+      "displayLabel": "Addl. processing fee"
+    },
+    "documentCharges": {
+      "grossAmount": 413.0,
+      "amountExcludingGST": 350
+    },
+    "cppInsurance": {
+      "grossAmount": 236.0,
+      "amountExcludingGST": 200
+    },
+    "hdfcInsurance": {
+      "grossAmount": 826.0,
+      "amountExcludingGST": 700
+    },
+    "aigInsurance": {
+      "grossAmount": 531.0,
+      "amountExcludingGST": 450
+    },
+    "totalInsuranceValue": {
+      "grossAmount": 1593.0,
+      "amountExcludingGST": 1350
+    },
+    "stampCharges": {
+      "amount": 250
+    },
+    "ihoInsurance": {
+      "grossAmount": null
+    },
+    "aiaInsurance": {
+      "grossAmount": null
+    },
+    "lifeInsurancePremium": null,
+    "generalInsurancePremium": null,
+    "totalInsValue": null,
+    "totalSubvention": null,
+    "totalDeductions": null,
+    "bpiCharges": 125,
+    "netDisbursementAmount": null,
+    "otherPenalCharges": "INR 100 per occurrence",
+    "otherCharges": 125
+  },
+  "aprCalculation": {
+    "annualPercentageRate": 23.75,
+    "calculatedAPR": null
+  },
+  "conditionalInformation": {
+    "kfsCutOffDate": null,
+    "kfsCutOffDateV2": null,
+    "kfsCutOffDateV3": null,
+    "kfsCutOffDateV4": null,
+    "kfsCutOffDateV5": null,
+    "kfsCutOffDateV6": null,
+    "displayCheck1": null,
+    "displayCheck2": null,
+    "labelChange": null,
+    "termsAndConditionsVersion": null
+  }
+}

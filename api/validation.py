@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from api.json_diagnostics import syntax_message, recover_members
 from adapters.salesforce_common import json_type, scalar
+from adapters.salesforce_topup import ANNEXURES, annexure
 from core.kfs_product import PRODUCT
 from adapters.salesforce_application import APPLICATION
 from models.kfs_schema import KfsData, KfsRequest, RepaymentRow, SalesforceKfsRequest, SalesforceRepaymentRow
@@ -211,6 +212,14 @@ def validate_request(raw, request):
 
 def validate(body, request):
     """Normalize the document envelope and validate it against the selected request model."""
+    metadata = body.get("metadata") if isinstance(body, dict) else None
+    selector = metadata.get("documentType") if isinstance(metadata, dict) else None
+    annexure_kind = next((k for k, name in ANNEXURES.items() if name == selector), None)
+    if annexure_kind:
+        result = annexure(body, request.query_params.getlist("language"), request.state.trace_id,
+                          document_languages(annexure_kind), annexure_kind)
+        request.state.correlation = result.requestId
+        return result
     salesforce_kfs = isinstance(body, dict) and "metadata" in body
     envelope = "metadata" if salesforce_kfs else None
     if isinstance(body, dict) and "requestMetadata" in body:
@@ -224,7 +233,7 @@ def validate(body, request):
     ):
         request.state.correlation = correlation
     kind = body.get("formType", "TW_APPLICATION_FORM")
-    if not isinstance(kind, str) or kind.upper() not in TYPES:
+    if not isinstance(kind, str) or kind.upper() not in TYPES or kind.upper() in ANNEXURES:
         raise DocumentError("UNSUPPORTED_DOCUMENT_TYPE", "Unsupported document type.")
     body["formType"] = kind.upper()
     lang = body.get("language")

@@ -1,0 +1,743 @@
+{
+  "document_type": "TWO_WHEELER_TOPUP_LOAN_Annexure",
+  "language": "telugu",
+  "template": "TW Top-Up Terms and Conditions- v.06 (20260106)_Telugu.pdf",
+  "template_sha256": "62e972258b8b29439222e8c9ed7f7c332ef623422b83fe40516c41afa4c5a5a7",
+  "page_count": 16,
+  "defaults": {
+    "font_name": "helv",
+    "font_size": 8,
+    "minimum_font_size": 6,
+    "alignment": "center",
+    "vertical_alignment": "middle",
+    "color": [
+      0,
+      0,
+      0
+    ],
+    "null_policy": "na",
+    "overflow_policy": "error"
+  },
+  "fields": {
+    "execution_place": {
+      "source": null,
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        194,
+        142.0,
+        538,
+        154.6
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "execution_date": {
+      "source": "applicationDetails.dateOfExecution",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        194,
+        157.2,
+        538,
+        169.9
+      ],
+      "required": false,
+      "format": "date",
+      "alignment": "left"
+    },
+    "borrower_name": {
+      "source": "borrowerDetails.applicantName",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        333,
+        172.5,
+        538,
+        189.5
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "borrower_constitution": {
+      "source": "borrowerDetails.accountRecordType",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        333,
+        192.1,
+        538,
+        209.2
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "borrower_address": {
+      "source": "borrowerDetails.residentialAddress",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        333,
+        211.05,
+        538,
+        229.55
+      ],
+      "required": false,
+      "format": "address",
+      "font_size": 7,
+      "vertical_alignment": "top",
+      "components": [
+        "addressLine1",
+        "addressLine2",
+        "landmark",
+        "city",
+        "state",
+        "pincode"
+      ],
+      "alignment": "left"
+    },
+    "co_applicant_name": {
+      "source": "coApplicantDetails.applicantName",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        333,
+        231.4,
+        538,
+        248.5
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "co_applicant_constitution": {
+      "source": "coApplicantDetails.accountRecordType",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        333,
+        251.1,
+        538,
+        268.1
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "co_applicant_address": {
+      "source": "coApplicantDetails.residentialAddress",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        333,
+        269.95,
+        538,
+        288.55
+      ],
+      "required": false,
+      "format": "address",
+      "font_size": 7,
+      "vertical_alignment": "top",
+      "components": [
+        "addressLine1",
+        "addressLine2",
+        "landmark",
+        "city",
+        "state",
+        "pincode"
+      ],
+      "alignment": "left"
+    },
+    "vehicle_model": {
+      "source": "financedAssetDetails.vehicleModel",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        389,
+        290.4,
+        538,
+        311.0
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "engine_number": {
+      "source": "financedAssetDetails.engineNumber",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        389,
+        313.6,
+        538,
+        330.7
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "chassis_number": {
+      "source": "financedAssetDetails.chassisNumber",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        389,
+        333.3,
+        538,
+        350.3
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "vehicle_registration": {
+      "source": null,
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        389,
+        352.9,
+        538,
+        370.0
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "seller_code": {
+      "source": "applicationDetails.dealerCode",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        389,
+        372.6,
+        538,
+        389.6
+      ],
+      "required": false,
+      "format": "text",
+      "alignment": "left"
+    },
+    "asset_cost": {
+      "source": "financedAssetDetails.assetCost",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        389,
+        392.2,
+        538,
+        409.3
+      ],
+      "required": false,
+      "format": "currency",
+      "alignment": "left"
+    },
+    "place_of_arbitration": {
+      "source": "borrowerDetails.arbitrationJurisdiction",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        322,
+        411.9,
+        538,
+        454.3
+      ],
+      "required": false,
+      "format": "city_tick",
+      "tick_centers": {
+        "Delhi": [
+          203.8,
+          420.9
+        ],
+        "Kolkata": [
+          238.1,
+          420.9
+        ],
+        "Chennai": [
+          275.1,
+          420.9
+        ],
+        "Kochi": [
+          305.7,
+          420.9
+        ]
+      }
+    },
+    "jurisdiction": {
+      "source": "borrowerDetails.arbitrationJurisdiction",
+      "type": "textbox",
+      "page": 10,
+      "rect": [
+        322,
+        456.9,
+        538,
+        499.4
+      ],
+      "required": false,
+      "format": "city_tick",
+      "tick_centers": {
+        "Delhi": [
+          203.8,
+          465.9
+        ],
+        "Kolkata": [
+          238.1,
+          465.9
+        ],
+        "Chennai": [
+          275.1,
+          465.9
+        ],
+        "Kochi": [
+          305.7,
+          465.9
+        ]
+      }
+    },
+    "ip_address": {
+      "source": "customerAcceptance.ipAddress",
+      "type": "textbox",
+      "page": 11,
+      "rect": [
+        194,
+        706.4,
+        538,
+        727.2
+      ],
+      "required": false,
+      "format": "text"
+    },
+    "acceptance_timestamp": {
+      "source": "customerAcceptance.consentDateTimeIST",
+      "type": "textbox",
+      "page": 11,
+      "rect": [
+        194,
+        729.8,
+        538,
+        750.5
+      ],
+      "required": false,
+      "format": "timestamp",
+      "fallback": "customerAcceptance.eSignDateTime"
+    },
+    "webtop_no": {
+      "source": "metadata.webtopId",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        233,
+        157.3,
+        309,
+        180.4
+      ],
+      "required": false,
+      "format": "text",
+      "alias": "applicationDetails.webtopId",
+      "placeholder_words": [
+        "వెబ్‌టాప్",
+        "నం."
+      ],
+      "placeholder_rect": [
+        231.8,
+        156.6,
+        310.2,
+        181.1
+      ]
+    },
+    "sanctioned_loan_amount": {
+      "source": "loanDetails.loanAmount",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        313,
+        183.0,
+        522,
+        194.9
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "loan_term": {
+      "source": "loanDetails.loanTenureMonths",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        313,
+        265.4,
+        522,
+        277.3
+      ],
+      "required": false,
+      "format": "months"
+    },
+    "number_of_epis": {
+      "source": "loanDetails.loanTenureMonths",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        217,
+        315.5,
+        253,
+        406.3
+      ],
+      "required": false,
+      "format": "count"
+    },
+    "epi_amount": {
+      "source": "loanDetails.emiAmount",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        257,
+        315.5,
+        343,
+        406.3
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "interest_rate": {
+      "source": "loanDetails.interestRate",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        217,
+        408.9,
+        253,
+        432.0
+      ],
+      "required": false,
+      "format": "rate",
+      "placeholder_words": [
+        "<IRR",
+        "%>"
+      ],
+      "placeholder_rect": [
+        215.8,
+        408.20000000000005,
+        254.2,
+        432.7
+      ]
+    },
+    "processing_fee": {
+      "source": "feeAndCharges.processingFee.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        257,
+        590.8,
+        315,
+        603.7
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "insurance_charges": {
+      "source": "feeAndCharges.totalInsuranceValue.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        401,
+        606.3,
+        522,
+        619.2
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "hdfc_life_insurance": {
+      "source": "feeAndCharges.hdfcInsurance.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        401,
+        621.8,
+        522,
+        634.7
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "tata_aig_insurance": {
+      "source": "feeAndCharges.aigInsurance.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        401,
+        637.3,
+        522,
+        650.2
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "stamp_duty": {
+      "source": "feeAndCharges.stampCharges.amount",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        401,
+        683.8,
+        522,
+        696.7
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "post_disbursal_charges": {
+      "source": null,
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        257,
+        699.3,
+        315,
+        722.2
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "documentation_charges": {
+      "source": "feeAndCharges.documentCharges.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        257,
+        724.8,
+        315,
+        737.7
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "cpp_charges": {
+      "source": "feeAndCharges.cppInsurance.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        401,
+        740.3,
+        522,
+        753.2
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "broken_period_interest": {
+      "source": "feeAndCharges.bpiCharges",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        257,
+        755.8,
+        315,
+        768.7
+      ],
+      "required": false,
+      "format": "currency",
+      "alias": "loanDetails.brokenPeriodInterest"
+    },
+    "annual_percentage_rate": {
+      "source": "aprCalculation.annualPercentageRate",
+      "type": "textbox",
+      "page": 13,
+      "rect": [
+        257,
+        73.6,
+        522,
+        86.5
+      ],
+      "required": false,
+      "format": "rate",
+      "alias": "aprCalculation.calculatedAPR"
+    },
+    "insurance_frequency": {
+      "source": "feeAndCharges.totalInsuranceValue.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        319,
+        606.3,
+        397,
+        619.2
+      ],
+      "required": false,
+      "format": "frequency",
+      "when_present": "One Time"
+    },
+    "additional_fee_label": {
+      "source": "feeAndCharges.additionalProcessingFee.displayLabel",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        180.2,
+        667.5,
+        213.8,
+        682.0
+      ],
+      "required": false,
+      "format": "text",
+      "font_size": 5.5,
+      "default_label": "Addl. processing fee",
+      "vertical_alignment": "top",
+      "minimum_font_size": 4.75
+    },
+    "additional_fee_frequency": {
+      "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        217,
+        668.3,
+        253,
+        681.2
+      ],
+      "required": false,
+      "format": "frequency",
+      "when_present": "One Time"
+    },
+    "additional_processing_fee": {
+      "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        257,
+        668.3,
+        315,
+        681.2
+      ],
+      "required": false,
+      "format": "currency"
+    },
+    "other_penal_charges": {
+      "source": "feeAndCharges.otherPenalCharges",
+      "type": "textbox",
+      "page": 13,
+      "rect": [
+        257,
+        133.6,
+        522,
+        145.3
+      ],
+      "required": false,
+      "format": "disclosure",
+      "placeholder_words": [
+        "-"
+      ],
+      "placeholder_rect": [
+        255.8,
+        132.9,
+        523.2,
+        146.0
+      ]
+    },
+    "other_charges": {
+      "source": "feeAndCharges.otherCharges",
+      "type": "textbox",
+      "page": 13,
+      "rect": [
+        257,
+        307.0,
+        522,
+        318.3
+      ],
+      "required": false,
+      "format": "disclosure"
+    },
+    "insurance_lender_frequency": {
+      "source": null,
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        217,
+        606.3,
+        253,
+        619.2
+      ],
+      "required": false,
+      "format": "text"
+    },
+    "insurance_lender_amount": {
+      "source": null,
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        257,
+        606.3,
+        315,
+        619.2
+      ],
+      "required": false,
+      "format": "text"
+    },
+    "additional_fee_third_party_frequency": {
+      "source": null,
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        319,
+        668.3,
+        397,
+        681.2
+      ],
+      "required": false,
+      "format": "text"
+    },
+    "additional_fee_third_party_amount": {
+      "source": null,
+      "type": "textbox",
+      "page": 12,
+      "rect": [
+        401,
+        668.3,
+        522,
+        681.2
+      ],
+      "required": false,
+      "format": "text"
+    }
+  },
+  "review_notes": {
+    "scope": "Telugu v.06 local preview only. Page numbers start at 1. Rectangles use PDF points from the top left.",
+    "fixed_terms": [
+      "INR",
+      "Monthly",
+      "Fixed",
+      "100% Upfront"
+    ],
+    "missing_sources": [
+      "execution_place",
+      "vehicle_registration",
+      "post_disbursal_charges"
+    ],
+    "rules": [
+      "Use NA for nulls. Replace placeholders only within their mapped cells on the output copy.",
+      "Reject conflicting non-null aliases. Use the sanctioned loan values without substituting requested values.",
+      "Preview assumes one monthly EPI per tenure month and the same city for both legal selections. Confirm both before release.",
+      "Confirm that totalInsuranceValue excluding GST belongs in the third-party amount column. Do not sum premiums.",
+      "Consent timestamp takes precedence over e-sign timestamp. No signatures are generated.",
+      "Preview assumes one-time insurance and additional processing fees. Print the additional fee excluding GST under Any Other on the lender side. Confirm with the document owner before release.",
+      "Optional proposed fields feeAndCharges.otherPenalCharges and feeAndCharges.otherCharges accept disclosure text or INR numbers. No other tariff is inferred."
+    ],
+    "pending_disclosures": [
+      "feeAndCharges.ihoInsurance",
+      "feeAndCharges.aiaInsurance",
+      "feeAndCharges.lifeInsurancePremium",
+      "feeAndCharges.generalInsurancePremium",
+      "feeAndCharges.totalInsValue",
+      "feeAndCharges.totalSubvention",
+      "feeAndCharges.totalDeductions",
+      "feeAndCharges.netDisbursementAmount",
+      "loanDetails.netDisbursementAmount",
+      "loanDetails.totalInterest",
+      "loanDetails.totalAmountPaidByBorrower",
+      "financedAssetDetails.numberOfAdvanceEMIs",
+      "financedAssetDetails.advanceEMIAmount"
+    ],
+    "unprinted": "No alternative fee amounts, gross amounts, mobile numbers, extra IDs, requested terms, repayment mode, conditional flags or other unmapped fields are added to the printed agreement."
+  }
+}

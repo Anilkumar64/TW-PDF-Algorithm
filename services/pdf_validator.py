@@ -37,6 +37,9 @@ class Entry:
 
 @dataclass
 class Manifest:
+    replaced_placeholders: dict = field(default_factory=dict)
+    signatures: dict = field(default_factory=dict)
+    ticks: dict = field(default_factory=dict)
     photo_regions: dict = field(default_factory=dict)
     configured: set = field(default_factory=set)
     skipped: dict = field(default_factory=dict)
@@ -55,6 +58,12 @@ class Manifest:
             if self.schedule_page >= 0 and index > self.schedule_page
             else 0
         )
+
+
+def photo_digest(page, rect):
+    """Fingerprint the visible frame, including a placeholder or letterboxing."""
+    pixels = page.get_pixmap(matrix=fitz.Matrix(2, 2), clip=rect, alpha=False)
+    return hashlib.sha256(pixels.samples).digest()
 
 
 def digest(page):
@@ -224,7 +233,7 @@ def validate_output(
                     and dest.rotation == page.rotation
                     and not dest.rect.is_empty
                 )
-                if i not in touched and i not in manifest.photo_regions:
+                if i not in touched and i not in manifest.photo_regions and i not in manifest.ticks and i not in manifest.signatures:
                     check(digest(dest) == digest(page))
                 else:
                     permitted = [
@@ -232,6 +241,18 @@ def validate_output(
                         for e in manifest.entries
                         if not e.final_page and e.page == i
                     ]
+                    permitted.extend(manifest.replaced_placeholders.get(i, ()))
+                    for frame, expected in manifest.signatures.get(i, ()):
+                        check(photo_digest(dest, frame) == expected)
+                        permitted.append(frame)
+                    if i in manifest.ticks:
+                        drawings = dest.get_drawings()
+                        for box in manifest.ticks[i]:
+                            check(any(
+                                all(abs(a - b) < 0.1 for a, b in zip(d["rect"], box))
+                                for d in drawings
+                            ))
+                            permitted.append(box)
                     if i in manifest.photo_regions:
                         permitted.append(manifest.photo_regions[i])
                     if i == manifest.schedule_page:
