@@ -15,16 +15,14 @@ from typing import get_args
 
 import pymupdf as fitz
 
+from core.tw_paths import APPLICATION_FOLDER, BASE_DIR, KFS_FOLDER
 from models.schemas import RegionalLanguage
 from services.errors import DocumentError
 
-BASE_DIR = Path(__file__).resolve().parents[1]
-APPLICATION_FOLDER = Path("TW_Digital_Application_Form")
 CO_APPLICANT_FOLDER = (
     APPLICATION_FOLDER / "TW_Digital_Application_Form with Co-Applicant"
 )
 APPLICANT_FOLDER = APPLICATION_FOLDER / "TW_Digital_Application_Form with Applicant"
-KFS_FOLDER = Path("TW-Key_Factor_Statement")
 APP_FORM_TYPE = "TW_APPLICATION_FORM"
 KFS_FORM_TYPE = "TW_KFS"
 TYPES = (APP_FORM_TYPE, KFS_FORM_TYPE)

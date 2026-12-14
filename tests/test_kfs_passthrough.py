@@ -5,20 +5,14 @@ from datetime import date, timedelta
 from decimal import Decimal
 from hashlib import sha256
 import json
-from pathlib import Path
 
 import pymupdf
 import pytest
 
 from settings import MAX_KFS_ROWS
 from test_service import NAMES, payload
-from services.template_manager import TemplateManager
+from services.template_manager import REGIONAL_LANGUAGES, TemplateManager
 
-ROOT = Path(__file__).resolve().parents[1]
-LANGUAGES = sorted(
-    json.loads(p.read_bytes())["language"]
-    for p in (ROOT / "config/TW-Key_Factor_Statement").glob("*_fields.json")
-)
 ROUTES = ("/generate-pdf", "/generate-pdf-base64")
 
 
@@ -72,7 +66,7 @@ def read_result(response, route):
     return data
 
 
-@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
 @pytest.mark.parametrize(
     "kind,count",
     [("single", 0), ("joint", 0), ("kfs", 1), ("kfs", 24), ("kfs", MAX_KFS_ROWS)],

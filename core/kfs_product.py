@@ -1,9 +1,10 @@
 """Shared Salesforce and rendering rules for the two-wheeler KFS."""
 
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from core.tw_paths import KFS_PRODUCT
 
 
 class ProductTerms(BaseModel):
@@ -21,6 +22,4 @@ class Product(BaseModel):
     additional_processing_fee_label: str
 
 
-PRODUCT = Product.model_validate_json(
-    (Path(__file__).resolve().parents[1] / "config/kfs_product.json").read_bytes()
-)
+PRODUCT = Product.model_validate_json(KFS_PRODUCT.read_bytes())

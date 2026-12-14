@@ -3,15 +3,15 @@ import base64
 import binascii
 from datetime import datetime
 from io import BytesIO
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pymupdf as fitz
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from core.tw_paths import APPLICATION_FONTS
 from services.errors import DocumentError
 
-MARK_FONT = Path(__file__).resolve().parents[1] / "config/TW_Digital_Application_Form/fonts/ApplicationMarks.ttf"
+MARK_FONT = APPLICATION_FONTS / "ApplicationMarks.ttf"
 
 
 def prepare_application(mapping, values):

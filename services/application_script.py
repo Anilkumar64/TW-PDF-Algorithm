@@ -2,14 +2,14 @@
 from functools import lru_cache
 from itertools import groupby
 from math import ceil, floor
-from pathlib import Path
 
 import pymupdf as fitz
 from PIL import Image, ImageDraw, ImageFont
 
+from core.tw_paths import APPLICATION_FONTS
 from services.errors import DocumentError
 
-FONTS = Path(__file__).resolve().parents[1] / "config/TW_Digital_Application_Form/fonts"
+FONTS = APPLICATION_FONTS
 BLOCKS = {0x0900: "Devanagari", 0x0980: "Bengali", 0x0A80: "Gujarati",
           0x0B00: "Oriya", 0x0B80: "Tamil", 0x0C00: "Telugu",
           0x0C80: "Kannada", 0x0D00: "Malayalam"}

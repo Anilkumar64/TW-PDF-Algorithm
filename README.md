@@ -160,7 +160,7 @@ flowchart TD
 | Models | [Application and responses](models/schemas.py), [KFS](models/kfs_schema.py) | Define request types, identifiers, amounts, dates, schedule rows and response fields. |
 | Selection | [Document router](services/document_router.py), [template manager](services/template_manager.py) | Resolve the document, language and variant to a checked template and matching layout. |
 | Application | [PDF filler](services/pdf_filler.py), [application layout](services/application_layout.py), [script rendering](services/application_script.py) | Use PyMuPDF for PDF placement, regional text handling and marks. Prepare photos with Pillow. |
-| KFS | [KFS filler](services/kfs_filler.py), [table generator](services/table_generator.py), [product configuration](config/kfs_product.json) | Populate disclosures, construct schedule tables with ReportLab and compose continuation pages with PyMuPDF. |
+| KFS | [KFS filler](services/kfs_filler.py), [table generator](services/table_generator.py), [product configuration](config/TATA-TW-Journey/kfs_product.json) | Populate disclosures, construct schedule tables with ReportLab and compose continuation pages with PyMuPDF. |
 | Verification | [PDF validator](services/pdf_validator.py) | Reopen the bytes and check limits, page structure, recorded placements, preserved content and applicable schedule geometry. |
 | Delivery | [Generation pipeline](api/generation.py), [audit sink](services/audit.py) | Prepare the response, sign and persist the outcome when enabled, then release the generation slot. |
 
@@ -174,7 +174,9 @@ flowchart TD
 4. **Changed master or mapping** — Validate the pair and review the rendered result. A changed master needs a matching `template_sha256` in its map. An approval receipt binds both hashes to a reviewer and a timezone-aware expiry. Obtain fresh review when either file changes.
 5. **Verify** — Run the relevant tests below, generate a PDF for the affected edition, compare it with the input and inspect the page visually. Automated checks cannot establish the correctness of regional wording.
 
-The same relative folders appear under `templates/` and `config/`. For example, the Telugu KFS pair is [the blank PDF](templates/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu.pdf) and [its field map](config/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu_fields.json). Application files live under `TW_Digital_Application_Form/` in separate `with Applicant` and `with Co-Applicant` subfolders. [TemplateManager.paths](services/template_manager.py) defines the exact filenames.
+The TATA two-wheeler journey keeps PDFs in [templates/TATA-TW-Journey/](templates/TATA-TW-Journey/) and matching field maps, fonts and product rules in [config/TATA-TW-Journey/](config/TATA-TW-Journey/). [core/tw_paths.py](core/tw_paths.py) defines the shared paths. The `TW-Terms&Conditions` and `TW-Top-Up T&C` folders contain PDF templates only. The API currently generates KFS and Digital Application Forms.
+
+For example, the Telugu KFS pair is [the blank PDF](templates/TATA-TW-Journey/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu.pdf) and [its field map](config/TATA-TW-Journey/TW-Key_Factor_Statement/TW_Key_Facts_Statement_telugu_fields.json). Application files live under `TW_Digital_Application_Form/` in separate `with Applicant` and `with Co-Applicant` subfolders. [TemplateManager.paths](services/template_manager.py) defines the exact filenames.
 
 ## Configuration
 

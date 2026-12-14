@@ -8,7 +8,6 @@
 !adapters/*.py
 !core/
 !core/*.py
-!config/kfs_product.json
 !api/
 !api/*.py
 !models/
@@ -23,7 +22,5 @@
 !templates/**/
 !config/**/fonts/*.ttf
 !config/**/fonts/LICENSE*
-!config/**/.gitkeep
-!templates/**/.gitkeep
 **/__pycache__/
 **/*.pyc
