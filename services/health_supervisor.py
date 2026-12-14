@@ -12,6 +12,11 @@ import sys
 import tempfile
 
 
+# Cold imports can take longer than a normal heartbeat interval on shared CPUs.
+LISTENER_STARTUP_SECONDS = 45
+LISTENER_STALL_SECONDS = 5
+
+
 def _start_listener(listener, directory, workers):
     """Launch the health listener with its bound socket and restricted environment."""
     fd = listener.fileno()
@@ -68,9 +73,12 @@ def _launch(server, host, port):
     with socket.create_server((host, port), family=family) as listener:
         listener.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         directory = server.probe_directory.name
+        # A replacement must publish its own first heartbeat.
+        (Path(directory) / "listener").unlink(missing_ok=True)
         server.probe_process = _start_listener(listener, directory, server.cfg.workers)
         server.probe_seen = time.monotonic()
         server.probe_stamp = None
+        server.probe_started = False
 
 
 def _supervise(server, host, port):
@@ -82,9 +90,11 @@ def _supervise(server, host, port):
             stamp = (Path(server.probe_directory.name) / "listener").stat().st_mtime_ns
         except OSError:
             stamp = None
-        if stamp != server.probe_stamp:
+        if stamp is not None and stamp != server.probe_stamp:
+            server.probe_started = True
             server.probe_stamp, server.probe_seen = stamp, now
-        if now - server.probe_seen < 5:
+        timeout = LISTENER_STALL_SECONDS if server.probe_started else LISTENER_STARTUP_SECONDS
+        if now - server.probe_seen < timeout:
             return
         process.kill()
         process.wait(timeout=2)

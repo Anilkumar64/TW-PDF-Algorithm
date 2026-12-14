@@ -82,3 +82,36 @@ server.probe_directory.cleanup()
         timeout=10,
         check=True,
     )
+
+
+def test_cold_listener_has_bounded_startup_grace(master):
+    """Wait for cold imports, but replace a child that never publishes."""
+    server, _ = master
+    process = server.probe_process
+    server.probe_seen -= 20
+    server.manage_workers()
+    process.kill.assert_not_called()
+    server.probe_seen -= guard.LISTENER_STARTUP_SECONDS
+    server.manage_workers()
+    process.kill.assert_called_once()
+
+
+def test_replacement_requires_fresh_heartbeat(master):
+    """A dead listener's heartbeat cannot shorten its successor's grace period."""
+    server, directory = master
+    heartbeat = directory / "listener"
+    heartbeat.touch()
+    server.manage_workers()
+    server.probe_process.poll.return_value = 1
+    server.manage_workers()
+    successor = server.probe_process
+    assert not heartbeat.exists()
+    server.probe_seen -= 10
+    server.manage_workers()
+    successor.kill.assert_not_called()
+    heartbeat.touch()
+    server.manage_workers()
+    heartbeat.unlink()
+    server.probe_seen -= guard.LISTENER_STALL_SECONDS + 1
+    server.manage_workers()
+    successor.kill.assert_called_once()
