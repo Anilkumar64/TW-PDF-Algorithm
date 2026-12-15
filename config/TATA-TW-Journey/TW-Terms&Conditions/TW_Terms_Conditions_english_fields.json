@@ -10,7 +10,7 @@
     ]
   },
   "template": "TW Terms and Conditions- v.08 (20260106)_English.pdf",
-  "template_sha256": "366675194a8eedd7b9fdb3bbf7e317a19af9e1b2d51f30c985a4807cd9fb57a6",
+  "template_sha256": "cf34f615243efc0d4473a6086496de423f6e50ac70510069530f5c002013f18b",
   "page_count": 12,
   "defaults": {
     "font_name": "helv",
@@ -933,5 +933,53 @@
     "placeholder_removal": "only_when_rendering",
     "alias_or_fallback": "only_if_primary_absent",
     "zero_and_false": "render"
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.name",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTime",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.consentIpAddress",
+      "format": "text",
+      "fallback": "customerAcceptance.ipAddress"
+    }
   }
 }

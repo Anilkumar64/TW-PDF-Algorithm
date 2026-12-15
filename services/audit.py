@@ -64,8 +64,12 @@ class DatabaseSink:
             raise PermissionError("Audit database is not writable")
         uri = Path(self.path).absolute().as_uri() + "?mode=rw"
         db = sqlite3.connect(uri, uri=True, timeout=0.25)
-        db.execute("PRAGMA busy_timeout=250")
-        db.execute("PRAGMA synchronous=FULL")
+        try:
+            # sqlite3.connect(timeout=0.25) already sets the 250 ms busy timeout.
+            db.execute("PRAGMA synchronous=FULL")
+        except sqlite3.Error:
+            db.close()
+            raise
         return db
 
     def initialize(self, days):
@@ -106,16 +110,17 @@ class DatabaseSink:
             self.initialize(self.pending_initialization)
             self.pending_initialization = None
         if not self.url:
-            # A rollback alone can fit entirely in the page cache on a full volume.
-            with tempfile.TemporaryFile(dir=Path(self.path).parent) as f:
-                f.write(bytes(4096))
-                f.flush()
-                os.fsync(f.fileno())
+            # Reject missing or locked stores before doing unrelated volume I/O.
             with closing(self.connect()) as db:
                 db.execute(
                     self.insert, (uuid4().hex, datetime.now(UTC).isoformat(), "{}")
                 )
                 db.rollback()
+            # A rollback alone can fit entirely in the page cache on a full volume.
+            with tempfile.TemporaryFile(dir=Path(self.path).parent) as f:
+                f.write(bytes(4096))
+                f.flush()
+                os.fsync(f.fileno())
 
     def _pg_probe(self, check_table):
         """Probe PostgreSQL within a deadline even if the database stops responding."""

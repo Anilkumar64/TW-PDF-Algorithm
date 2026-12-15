@@ -10,7 +10,7 @@
     ]
   },
   "template": "TW Terms and Conditions- v.08 (20260106)_Assamese.pdf",
-  "template_sha256": "cd7e7157eb8c80b2ff1d53021f9396c75b0392ca22507726ff5bc8ac75db8685",
+  "template_sha256": "e8a12e882bc8d6e87d84ba03a03a1fbd6e30d44ff4d88b2365c095a9dd349bd6",
   "page_count": 14,
   "defaults": {
     "font_name": "helv",
@@ -924,5 +924,53 @@
     "placeholder_removal": "only_when_rendering",
     "alias_or_fallback": "only_if_primary_absent",
     "zero_and_false": "render"
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.name",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTime",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.consentIpAddress",
+      "format": "text",
+      "fallback": "customerAcceptance.ipAddress"
+    }
   }
 }

@@ -1,0 +1,7 @@
+ruff
+pytest
+pytest-cov
+httpx
+pip-audit
+hypothesis
+deal

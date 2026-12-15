@@ -4,12 +4,34 @@ import argparse
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
-from xml.etree import ElementTree
+
+import pytest
 
 SERVICE = Path(__file__).resolve().parents[1]
+
+
+class Outcomes:
+    """Collect pytest events directly. JUnit XML is an output artifact only."""
+
+    def __init__(self):
+        """Start an empty collection of outcomes for the stress report."""
+        self.results = {}
+
+    def pytest_runtest_logreport(self, report):
+        """Record the pytest outcome for each health scenario."""
+        name = report.nodeid.rsplit("::", 1)[-1]
+        if Path(name).name != name or name in {"", ".", ".."}:
+            raise ValueError("Invalid test name")
+        if report.failed:
+            self.results[name] = "FAIL"
+        elif report.skipped:
+            self.results.setdefault(name, "SKIP")
+        elif report.when == "call":
+            self.results.setdefault(name, "PASS")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path)
@@ -17,47 +39,29 @@ if __name__ == "__main__":
     opt = parser.parse_args()
     out = (opt.output or Path(tempfile.mkdtemp(prefix="pdf-health-stress-"))).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    probe = out / "probe"
-    subprocess.run(
-        ["go", "build", "-o", probe, SERVICE / "tests/health_stress/probe.go"],
-        check=True,
-    )
-    env = {
-        **os.environ,
-        "HEALTH_STRESS_OUTPUT": str(out),
-        "STRESS_PROBE_BIN": str(probe),
-        "PYTHONDONTWRITEBYTECODE": "1",
-    }
-    result = subprocess.run(
+    os.environ["HEALTH_STRESS_OUTPUT"] = str(out)
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(SERVICE))
+    outcomes = Outcomes()
+    result = pytest.main(
         [
-            sys.executable,
-            "-m",
-            "pytest",
             "-q",
             "--tb=short",
-            "tests/health_stress",
+            str(SERVICE / "tests/health_stress"),
             "-k",
             opt.k,
             "--junitxml",
             str(out / "suite.xml"),
         ],
-        cwd=SERVICE,
-        env=env,
+        plugins=[outcomes],
     )
     strict_failures = 0
     rows = [
         "| Scenario | Result | DOWN / UP ms (max) | p50 / p99 / max ms | Previous UP / DOWN during detection | Invalid or wrong after convergence / probes | Health logs |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
-    for case in ElementTree.parse(out / "suite.xml").iter("testcase"):
-        name = case.get("name")
-        status = (
-            "FAIL"
-            if any(case.find(k) is not None for k in ("failure", "error"))
-            else "SKIP"
-            if case.find("skipped") is not None
-            else "PASS"
-        )
+    for name, status in outcomes.results.items():
         m = out / name / "metrics.json"
         m = json.loads(m.read_bytes()) if m.exists() else {}
 
@@ -85,4 +89,4 @@ if __name__ == "__main__":
     print(table, "\nEvidence:", out, flush=True)
     if strict_failures:
         print(f"Immediate-truth gate failed in {strict_failures} measured scenarios.")
-    sys.exit(result.returncode or int(bool(strict_failures)))
+    sys.exit(int(result) or int(bool(strict_failures)))

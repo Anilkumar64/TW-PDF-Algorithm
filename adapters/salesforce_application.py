@@ -1,7 +1,7 @@
 from datetime import datetime
 
 
-from adapters.salesforce_common import invalid, get, scalar, fields, joined, items, json_type
+from adapters.salesforce_common import blank, invalid, get, scalar, fields, joined, items, json_type
 
 APPLICATION = {
     "case_id": "application.caseId",
@@ -116,7 +116,7 @@ def application(body):
     data["permanent_address"] = joined(get(body, "permanentAddress"), ADDRESS, ", ")
     if get(body, "permanentAddress.sameAsCurrentAddress") is True:
         data["permanent_address"] = data["permanent_address"] or data["current_address"]
-        if "permanent_landmark" not in data and "current_landmark" in data:
+        if blank(data.get("permanent_landmark")) and "current_landmark" in data:
             data["permanent_landmark"] = data["current_landmark"]
     for key, path in (
         ("product_type", "application.applicationType"),

@@ -656,14 +656,20 @@ def test_28_pressure(rig):
     rig.start()
 
 
-def flood(rig, count, work):
-    """Run concurrent probes and workload callbacks and measure latency and memory growth."""
-    result_dir = (
-        Path(os.environ["HEALTH_STRESS_OUTPUT"])
-        / os.environ["PYTEST_CURRENT_TEST"].split("::")[-1].split(" ")[0]
+@pytest.fixture(scope="session")
+def probe_binary(tmp_path_factory):
+    """Compile the local probe generator once for the load scenarios."""
+    probe = tmp_path_factory.mktemp("health-probe") / "probe"
+    subprocess.run(
+        ["go", "build", "-o", probe, Path(__file__).with_name("probe.go")],
+        check=True,
     )
-    result_dir.mkdir(exist_ok=True, parents=True)
-    raw = result_dir / "flood.jsonl"
+    return probe
+
+
+def flood(rig, count, work, probe_binary):
+    """Run concurrent probes and workload callbacks and measure latency and memory growth."""
+    raw = rig.root / "flood.jsonl"
     pids = [
         i
         for i in rig.children()
@@ -683,7 +689,7 @@ def flood(rig, count, work):
     initial = rss()
     with subprocess.Popen(
         [
-            os.environ["STRESS_PROBE_BIN"],
+            probe_binary,
             str(rig.health_port or rig.port),
             str(raw),
             str(count),
@@ -707,7 +713,7 @@ def flood(rig, count, work):
     assert rig.extra_metrics["flood_p99"] < 50 and final - initial < 64
 
 
-def test_23_sustained(rig):
+def test_23_sustained(rig, probe_binary):
     """Measure health responses while documents render continuously."""
     rig.health_port = port()
     rig.extra["HEALTH_PORT"] = str(rig.health_port)
@@ -724,10 +730,10 @@ def test_23_sustained(rig):
             i += 1
         assert i >= 2
 
-    flood(rig, 120000, render)
+    flood(rig, 120000, render, probe_binary)
 
 
-def test_24_all_busy(rig):
+def test_24_all_busy(rig, probe_binary):
     """Check probe latency and admission control when both workers are busy."""
     rig.health_port = port()
     rig.extra["HEALTH_PORT"] = str(rig.health_port)
@@ -740,7 +746,9 @@ def test_24_all_busy(rig):
         try:
             end = time.monotonic() + 4
             while len(list(rig.root.glob("entered-*"))) < 2 and time.monotonic() < end:
-                if len(jobs) < 8:
+                # Admission is per worker. The same process may receive several
+                # consecutive calls, so a busy response frees a client slot.
+                if sum(not job.done() for job in jobs) < 8:
                     jobs.append(pool.submit(post, rig, data[len(jobs) % 2]))
                 time.sleep(0.02)
             assert len(list(rig.root.glob("entered-*"))) == 2
@@ -755,9 +763,13 @@ def test_24_all_busy(rig):
                 with gate.open("wb", buffering=0) as f:
                     f.write(b"xx")
                 gate.unlink()
-                assert sum(j.result()[0] == 200 for j in jobs) >= 2
+                responses = [job.result() for job in jobs]
+                assert sum(status == 200 for status, _ in responses) >= 2
+                for status, body in responses:
+                    if status != 200:
+                        assert status == 503 and json.loads(body)["errorCode"] == "SERVICE_BUSY"
 
-            flood(rig, 6000, render)
+            flood(rig, 6000, render, probe_binary)
         finally:
             if gate.exists():
                 fd = os.open(gate, os.O_RDWR | os.O_NONBLOCK)

@@ -10,7 +10,7 @@
     ]
   },
   "template": "TW Terms and Conditions- v.08 (20260106)_Kannada.pdf",
-  "template_sha256": "22543baf842e88a5aa5a353157b51b0f168bfb4c03915f692e70fa8161afddd2",
+  "template_sha256": "055df1eb5bc15dc039f4ca93d588d7535d9ccc78fc07c0cbcb1276e5b8b966d9",
   "page_count": 16,
   "defaults": {
     "font_name": "helv",
@@ -924,5 +924,53 @@
     "placeholder_removal": "only_when_rendering",
     "alias_or_fallback": "only_if_primary_absent",
     "zero_and_false": "render"
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.name",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTime",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.consentIpAddress",
+      "format": "text",
+      "fallback": "customerAcceptance.ipAddress"
+    }
   }
 }

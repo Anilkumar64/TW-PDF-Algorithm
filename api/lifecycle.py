@@ -15,9 +15,8 @@ from services.template_manager import TemplateManager
 from settings import VERSION, ConfigurationError
 
 
-@asynccontextmanager
-async def lifespan(app):
-    """Manage worker initialization, periodic health checks and graceful shutdown."""
+def initialize_worker(app):
+    """Load shared settings, audit storage and templates for one execution environment."""
     state = app.state
     state.release = (
         os.getenv("PDF_SERVICE_RELEASE") or os.getenv("RENDER_GIT_COMMIT") or VERSION
@@ -72,6 +71,13 @@ async def lifespan(app):
         health_log(state.release, [reason], [detail])
         raise RuntimeError("Worker startup configuration failed.") from None
 
+
+@asynccontextmanager
+async def lifespan(app):
+    """Manage worker initialization, periodic health checks and graceful shutdown."""
+    initialize_worker(app)
+    state = app.state
+    interval = state.health.interval
     stopped = asyncio.Event()
 
     async def refresh():
@@ -88,12 +94,14 @@ async def lifespan(app):
                 recovering = bool(state.health.base)
                 started = loop.time()
                 await asyncio.to_thread(state.health.refresh)
+                # Balance a fast recovery check with the first healthy interval.
+                # A quarter-period shift leaves room for the next audit probe
+                # without increasing the average rate across alternating states.
                 delay = interval
                 if state.health.base:
-                    delay -= interval / 2
+                    delay -= interval / 4
                 elif recovering:
-                    # Balance the shorter recovery poll when a dependency flaps.
-                    delay += interval / 2
+                    delay += interval / 4
                 due = max(started + delay, loop.time() + 0.01)
 
     monitor = asyncio.create_task(refresh(), name="health-refresher")

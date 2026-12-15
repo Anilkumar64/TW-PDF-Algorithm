@@ -6,3 +6,4 @@ python-dotenv==1.2.4
 pymupdf==1.26.7
 pillow==13.0.0
 reportlab==4.5.1
+mangum==0.22.0

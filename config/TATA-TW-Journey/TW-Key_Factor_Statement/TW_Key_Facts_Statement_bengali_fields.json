@@ -611,12 +611,12 @@
       },
       {
         "key": "outstanding_principal",
-        "width": 91.54999389648435,
+        "width": 92.19998168945312,
         "alignment": "CENTER"
       },
       {
         "key": "principal",
-        "width": 78.55001220703127,
+        "width": 77.9000244140625,
         "alignment": "CENTER"
       },
       {
@@ -635,9 +635,137 @@
       0.0,
       595.303955078125,
       84.7847671508789
-    ]
+    ],
+    "heading_layout": {
+      "page": 5,
+      "sha256": "28fa820b57d37c0d67e9d8b9e7495a75faac468ef7a4a5336cf73f40231415a3",
+      "regions": [
+        [
+          72.6,
+          111.25,
+          555.5,
+          153.65
+        ]
+      ],
+      "lines": [
+        [
+          1,
+          -1.8,
+          -15.3508,
+          [
+            [
+              3775,
+              4091
+            ]
+          ]
+        ],
+        [
+          1,
+          -1.95,
+          -15.5508,
+          [
+            [
+              4129,
+              4752
+            ]
+          ]
+        ],
+        [
+          1,
+          -1.8,
+          -14.2508,
+          [
+            [
+              4790,
+              5388
+            ],
+            [
+              5439,
+              5478
+            ],
+            [
+              5516,
+              5780
+            ],
+            [
+              5831,
+              5868
+            ]
+          ]
+        ],
+        [
+          1,
+          -1.85,
+          -14.2508,
+          [
+            [
+              5906,
+              6176
+            ],
+            [
+              6227,
+              6267
+            ],
+            [
+              6306,
+              6569
+            ],
+            [
+              6621,
+              6661
+            ]
+          ]
+        ],
+        [
+          1,
+          -1.8,
+          -13.9508,
+          [
+            [
+              6700,
+              6948
+            ],
+            [
+              7000,
+              7039
+            ],
+            [
+              7078,
+              7344
+            ],
+            [
+              7396,
+              7435
+            ]
+          ]
+        ],
+        [
+          1,
+          -1.75,
+          -14.2508,
+          [
+            [
+              7474,
+              7698
+            ],
+            [
+              7750,
+              7787
+            ],
+            [
+              7826,
+              8092
+            ],
+            [
+              8144,
+              8183
+            ]
+          ]
+        ]
+      ]
+    }
   },
   "schema_version": 2,
-  "mapping_version": "bengali-original-review-1-additional-fee-v1-apr-center-v1-disclosure-center-v1-charge-center-v1-schedule-center-v1-consent-v1-bold-rows-v1-prepared-regular-consent",
+  "mapping_version": "bengali-original-review-1-additional-fee-v1-apr-center-v1-disclosure-center-v1-charge-center-v1-schedule-center-v1-consent-v1-bold-rows-v1-prepared-regular-consent-grid-v2-headings-v1",
   "template_sha256": "d30e708ad76a39dd567a39a6b588f736918f545bee176359d51f83be3ad43068"
 }

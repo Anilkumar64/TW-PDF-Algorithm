@@ -124,6 +124,8 @@ POST the [standard request](tests/fixtures/terms.json) to `/generate-pdf` or `/g
 
 For each mapped leaf, an explicit JSON null prints `NA`. Omitted fields retain the template, including existing placeholders, unless an alternate source is provided. An absent or null parent has no supplied child fields. Set individual child values to null to print `NA`. Loan tenure supplies the monthly EPI count. Use the net-of-GST fee fields. Arbitration and jurisdiction are independent city choices. Eight cells have no source and keep the original template.
 
+Every standard T&C page prints the consent details next to their labels. The footer reads `customerAcceptance.customerName` and `customerAcceptance.consentIpAddress`. If either key is omitted, the corresponding fallback is `borrowerDetails.name` or `customerAcceptance.ipAddress`. Only a valid `customerAcceptance.consentDateTime` adds “Available From Customer” and the date in IST (`DD-MM-YYYY HH:MM:SS`). An e-sign timestamp alone can fill the body timestamp but never confirms OTP consent.
+
 Optional extensions need confirmation from the document owner before rollout.
 
 - `customerAcceptance.borrowerSignatureBase64` and `coBorrowerSignatureBase64` take raw Base64 PNG or JPEG images. A name or consent flag alone never produces a signature. The service places supplied images without verifying the signer's identity.
@@ -142,7 +144,9 @@ curl --fail-with-body --silent --show-error \
   "$BASE/generate-pdf" -o "$OUT/topup.pdf"
 ```
 
-Check `documentTypes.TW_TOP_UP.availability` on `/ready`. Top-Up uses 44 configured placements including the two city marks. Missing values print as `NA`. Execution place, vehicle registration and post-disbursal charges have no source in the supplied contract. The optional `feeAndCharges.otherCharges` and `otherPenalCharges` fields supply the two additional disclosure rows. Confirm these extensions and the additional processing fee placement with the document owner before release. The lender fee uses `additionalProcessingFee.amountExcludingGST`. A nonzero gross amount alone cannot supply this cell.
+Check `documentTypes.TW_TOP_UP.availability` on `/ready`. Top-Up uses 44 body placements including the two city marks. Missing body values print as `NA`. Execution place, vehicle registration and post-disbursal charges have no source in the supplied contract. The optional `feeAndCharges.otherCharges` and `otherPenalCharges` fields supply the two additional disclosure rows. Confirm these extensions and the additional processing fee placement with the document owner before release. The lender fee uses `additionalProcessingFee.amountExcludingGST`. A nonzero gross amount alone cannot supply this cell.
+
+The `consent_footer` mapping repeats on every Top-Up page. It uses `customerAcceptance.customerName`, falling back to `borrowerDetails.applicantName` when the customer name key is omitted. The IP comes from `customerAcceptance.ipAddress`. A valid `customerAcceptance.consentDateTimeIST` adds “Available From Customer” and prints the time in IST as `DD-MM-YYYY HH:MM:SS`. An e-sign timestamp alone only fills the separate body timestamp. Omitted footer values stay blank when no fallback exists. Explicit nulls print as `NA`.
 
 ### Choose a language
 

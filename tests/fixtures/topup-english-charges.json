@@ -58,6 +58,7 @@
   },
   "customerAcceptance": {
     "isESigned": null,
+    "customerName": "Asha Rao",
     "consentDateTimeIST": "2026-12-14T10:25:40+05:30",
     "eSignDateTime": null,
     "ipAddress": "192.0.2.38",

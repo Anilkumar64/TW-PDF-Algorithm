@@ -23,10 +23,12 @@ app = FastAPI(
 
 # Build a JSON response and attach a trace ID to errors.
 def api_response(body, status, headers=None):
+    # Dependency snapshots and per-request trace IDs must stay out of HTTP caches.
+    headers = {**(headers or {}), "Cache-Control": "no-store"}
     if status >= 400:
         trace = uuid4().hex
         body = {**body, "traceId": trace}
-        headers = {**(headers or {}), "X-Trace-Id": trace}
+        headers["X-Trace-Id"] = trace
     return JSONResponse(body, status_code=status, headers=headers)
 
 
@@ -56,11 +58,11 @@ async def health():
 async def ready(request: Request):
     if not app.state.key or not authorized(request):
         return api_response({"errorCode": "AUTHENTICATION_FAILED"}, 401)
-    health = app.state.health
+    snapshot, registry = app.state.health.readiness()
     return api_response(
-        {**health.snapshot, "documentTypes": health.registry,
+        {**snapshot, "documentTypes": registry,
          "release": app.state.release, "auditEnabled": app.state.sink is not None},
-        status=200 if health.snapshot["status"] == "UP" else 503,
+        status=200 if snapshot["status"] == "UP" else 503,
     )
 
 

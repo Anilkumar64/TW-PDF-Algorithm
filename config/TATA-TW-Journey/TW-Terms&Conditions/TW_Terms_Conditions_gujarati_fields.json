@@ -10,7 +10,7 @@
     ]
   },
   "template": "TW Terms and Conditions- v.08 (20260106)_Gujarati.pdf",
-  "template_sha256": "1c283e4036d7b0b1ed81a9f761e5a9bb6a2761ed47f7d09c5c598ee05e69de78",
+  "template_sha256": "603be59fff1ee9e78d635385daae7096c2c7eae807e21e77e8cbb81463b55fa4",
   "page_count": 14,
   "defaults": {
     "font_name": "helv",
@@ -923,5 +923,53 @@
     "placeholder_removal": "only_when_rendering",
     "alias_or_fallback": "only_if_primary_absent",
     "zero_and_false": "render"
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.name",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTime",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.consentIpAddress",
+      "format": "text",
+      "fallback": "customerAcceptance.ipAddress"
+    }
   }
 }

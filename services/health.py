@@ -5,7 +5,7 @@ import logging
 import os
 from time import monotonic
 from datetime import UTC, datetime
-from threading import RLock
+from threading import Lock, RLock
 from pathlib import Path
 from services.resource_monitor import ResourceMonitor
 
@@ -40,6 +40,7 @@ class Health:
         self.elapsed = lambda: monotonic()
         self.monitor = ResourceMonitor(manager)
         self.lock = RLock()
+        self._probe_lock = Lock()
         self.last_refresh = float("-inf")
         self.refresher_alive = lambda: True
         directory = os.getenv("_PDF_HEALTH_DIRECTORY")
@@ -55,6 +56,14 @@ class Health:
 
     def refresh(self):
         """Check dependencies and publish the latest worker health state."""
+        # One writer at a time. Health readers never wait for dependency I/O.
+        with self._probe_lock:
+            self._refresh()
+
+    def _refresh(self):
+        """Check dependencies and prepare the next worker health snapshot."""
+        started = monotonic()
+        registry = {}
         reasons, details = [], []
         try:
             from services.template_manager import (
@@ -66,7 +75,7 @@ class Health:
 
             if self.monitor.manager is not self.manager:
                 self.monitor = ResourceMonitor(self.manager)
-            self.registry = self.monitor.registry(self.manager.wall_now())
+            registry = self.monitor.registry(self.manager.wall_now())
             for kind, variant in (
                 (KFS_FORM_TYPE, "availability"),
                 (TOPUP_TYPE, "availability"),
@@ -74,7 +83,7 @@ class Health:
                 (APP_FORM_TYPE, "availability"),
                 (APP_FORM_TYPE, "applicantOnlyAvailability"),
             ):
-                states = self.registry[kind][variant]
+                states = registry[kind][variant]
                 for lang in (LANGUAGES if kind in (TOPUP_TYPE, TERMS_TYPE) else REGIONAL_LANGUAGES):
                     if states.get(lang) != "READY":
                         info_key = (
@@ -82,7 +91,7 @@ class Health:
                             if variant.startswith("applicant")
                             else "resources"
                         )
-                        resource = self.registry[kind][info_key].get(lang, {})
+                        resource = registry[kind][info_key].get(lang, {})
                         details.append(
                             resource.get("diagnostic")
                             or self.manager.paths(
@@ -92,6 +101,7 @@ class Health:
             if details:
                 reasons.append("TEMPLATE_UNAVAILABLE")
         except Exception as exc:
+            registry = {}
             reasons.append("CONFIG_INVALID")
             details.append(type(exc).__name__)
         try:
@@ -102,7 +112,9 @@ class Health:
             details.append(type(exc).__name__)
         with self.lock:
             self.base, self.details = reasons, details
-            self.last_refresh = monotonic()
+            self.registry = registry
+            # The earliest observation determines the age of the whole snapshot.
+            self.last_refresh = started
             self._publish()
 
     def _publish(self):
@@ -141,6 +153,17 @@ class Health:
             except OSError:
                 pass
         return snapshot
+
+    def readiness(self):
+        """Pair status with the registry from the same completed refresh."""
+        with self.lock:
+            return self._publish(), self.registry
+
+    def record_render_failure(self):
+        """Register a rendering failure for subsequent health decisions."""
+        with self.lock:
+            self.failed_at = self.elapsed()
+            self._publish()
 
     @property
     def snapshot(self):

@@ -11,7 +11,7 @@ from models.kfs_schema import Amount, money_input
 
 import pymupdf as fitz
 from services.errors import DocumentError, field_overflow
-from services.pdf_validator import Entry, Manifest, validate_output
+from services.pdf_validator import Entry, Manifest, photo_digest, validate_output
 
 CURRENCY = TypeAdapter(Amount)
 
@@ -102,9 +102,11 @@ def populate(doc, mapping, data, manifest, financial=False):
         while True:
             shape = page.new_shape()
             if regional:
+                # Keep the physical top of the field fixed during smaller font retries.
                 baseline = None if typ == "textbox" else y
                 rect = (fitz.Rect(spec["rect"]) if baseline is None else
-                        fitz.Rect(x, y - size * font.ascender, x + width, y - size * font.descender))
+                        fitz.Rect(x, y - spec["font_size"] * font.ascender,
+                                  x + width, y - size * font.descender))
                 fits = page.rect.contains(rect) and application_script.draw_value(
                     page, parts, text, rect, baseline, size, align)
             elif typ == "textbox" and spec.get("vertical_alignment") == "middle":
@@ -172,6 +174,11 @@ def fill_pdf(template_path, mapping, data):
     ):
         mapping, data = prepare_application(mapping, data)
         render_photos(doc, mapping, data, manifest)
+        # Capture the intended frame before other overlays and serialization.
+        manifest.photo_digests = {
+            index: photo_digest(doc[index], rect)
+            for index, rect in manifest.photo_regions.items()
+        }
         unmapped = populate(doc, mapping, data, manifest)
         result = doc.tobytes(garbage=3, deflate=True, no_new_id=True)
         count = validate_output(result, original, manifest)

@@ -2,8 +2,8 @@
   "document_type": "TWO_WHEELER_TOPUP_LOAN_Annexure",
   "language": "kannada",
   "template": "TW Top-Up Terms and Conditions- v.06 (20260106)_Kannada.pdf",
-  "template_sha256": "535a5a0c6adb10cfcfaf5969a4448a189fd01b8c74c041b631455f9713aa1208",
-  "page_count": 17,
+  "template_sha256": "aed57105fd569c8aabe334a7e777e33363e1407baaae3d4ef05f951bf10db5bb",
+  "page_count": 18,
   "defaults": {
     "font_name": "helv",
     "font_size": 8,
@@ -22,7 +22,7 @@
     "execution_place": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         194,
         163.0,
@@ -36,7 +36,7 @@
     "execution_date": {
       "source": "applicationDetails.dateOfExecution",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         194,
         199.6,
@@ -50,7 +50,7 @@
     "borrower_name": {
       "source": "borrowerDetails.applicantName",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         333,
         236.3,
@@ -64,7 +64,7 @@
     "borrower_constitution": {
       "source": "borrowerDetails.accountRecordType",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         333,
         257.5,
@@ -78,7 +78,7 @@
     "borrower_address": {
       "source": "borrowerDetails.residentialAddress",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         333,
         278.85,
@@ -102,7 +102,7 @@
     "co_applicant_name": {
       "source": "coApplicantDetails.applicantName",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         333,
         300.8,
@@ -116,7 +116,7 @@
     "co_applicant_constitution": {
       "source": "coApplicantDetails.accountRecordType",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         333,
         322.1,
@@ -130,7 +130,7 @@
     "co_applicant_address": {
       "source": "coApplicantDetails.residentialAddress",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         333,
         343.35,
@@ -154,7 +154,7 @@
     "vehicle_model": {
       "source": "financedAssetDetails.vehicleModel",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         421,
         365.4,
@@ -168,7 +168,7 @@
     "engine_number": {
       "source": "financedAssetDetails.engineNumber",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         421,
         388.6,
@@ -182,7 +182,7 @@
     "chassis_number": {
       "source": "financedAssetDetails.chassisNumber",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         421,
         410.7,
@@ -196,7 +196,7 @@
     "vehicle_registration": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         421,
         432.7,
@@ -210,7 +210,7 @@
     "seller_code": {
       "source": "applicationDetails.dealerCode",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         421,
         454.8,
@@ -224,7 +224,7 @@
     "asset_cost": {
       "source": "financedAssetDetails.assetCost",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         421,
         476.8,
@@ -238,7 +238,7 @@
     "place_of_arbitration": {
       "source": "borrowerDetails.arbitrationJurisdiction",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         332,
         498.9,
@@ -269,7 +269,7 @@
     "jurisdiction": {
       "source": "borrowerDetails.arbitrationJurisdiction",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         332,
         529.0,
@@ -300,7 +300,7 @@
     "ip_address": {
       "source": "customerAcceptance.ipAddress",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         194,
         523.2,
@@ -313,7 +313,7 @@
     "acceptance_timestamp": {
       "source": "customerAcceptance.consentDateTimeIST",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         194,
         547.9,
@@ -327,7 +327,7 @@
     "webtop_no": {
       "source": "metadata.webtopId",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         243,
         170.9,
@@ -351,7 +351,7 @@
     "sanctioned_loan_amount": {
       "source": "loanDetails.loanAmount",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         330,
         196.6,
@@ -364,7 +364,7 @@
     "loan_term": {
       "source": "loanDetails.loanTenureMonths",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         330,
         279.2,
@@ -377,7 +377,7 @@
     "number_of_epis": {
       "source": "loanDetails.loanTenureMonths",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         226,
         329.3,
@@ -390,7 +390,7 @@
     "epi_amount": {
       "source": "loanDetails.emiAmount",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         270,
         329.3,
@@ -403,7 +403,7 @@
     "interest_rate": {
       "source": "loanDetails.interestRate",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         226,
         423.0,
@@ -426,7 +426,7 @@
     "processing_fee": {
       "source": "feeAndCharges.processingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         270,
         661.3,
@@ -439,7 +439,7 @@
     "insurance_charges": {
       "source": "feeAndCharges.totalInsuranceValue.amountExcludingGST",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         413,
         676.8,
@@ -452,7 +452,7 @@
     "hdfc_life_insurance": {
       "source": "feeAndCharges.hdfcInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         413,
         692.3,
@@ -465,7 +465,7 @@
     "tata_aig_insurance": {
       "source": "feeAndCharges.aigInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         413,
         716.4,
@@ -478,7 +478,7 @@
     "stamp_duty": {
       "source": "feeAndCharges.stampCharges.amount",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         413,
         89.1,
@@ -491,7 +491,7 @@
     "post_disbursal_charges": {
       "source": null,
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         270,
         113.2,
@@ -504,7 +504,7 @@
     "documentation_charges": {
       "source": "feeAndCharges.documentCharges.amountExcludingGST",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         270,
         138.6,
@@ -517,7 +517,7 @@
     "cpp_charges": {
       "source": "feeAndCharges.cppInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         413,
         154.1,
@@ -530,7 +530,7 @@
     "broken_period_interest": {
       "source": "feeAndCharges.bpiCharges",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         270,
         179.6,
@@ -544,7 +544,7 @@
     "annual_percentage_rate": {
       "source": "aprCalculation.annualPercentageRate",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         270,
         195.1,
@@ -558,7 +558,7 @@
     "insurance_frequency": {
       "source": "feeAndCharges.totalInsuranceValue.amountExcludingGST",
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         338,
         676.8,
@@ -572,7 +572,7 @@
     "additional_fee_label": {
       "source": "feeAndCharges.additionalProcessingFee.displayLabel",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         186.2,
         72.8,
@@ -589,7 +589,7 @@
     "additional_fee_frequency": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         226,
         73.6,
@@ -603,7 +603,7 @@
     "additional_processing_fee": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         270,
         73.6,
@@ -616,7 +616,7 @@
     "other_penal_charges": {
       "source": "feeAndCharges.otherPenalCharges",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         270,
         269.9,
@@ -638,7 +638,7 @@
     "other_charges": {
       "source": "feeAndCharges.otherCharges",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         270,
         465.7,
@@ -651,7 +651,7 @@
     "insurance_lender_frequency": {
       "source": null,
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         226,
         676.8,
@@ -664,7 +664,7 @@
     "insurance_lender_amount": {
       "source": null,
       "type": "textbox",
-      "page": 13,
+      "page": 14,
       "rect": [
         270,
         676.8,
@@ -677,7 +677,7 @@
     "additional_fee_third_party_frequency": {
       "source": null,
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         338,
         73.6,
@@ -690,7 +690,7 @@
     "additional_fee_third_party_amount": {
       "source": null,
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         413,
         73.6,
@@ -739,5 +739,52 @@
       "financedAssetDetails.advanceEMIAmount"
     ],
     "unprinted": "No alternative fee amounts, gross amounts, mobile numbers, extra IDs, requested terms, repayment mode, conditional flags or other unmapped fields are added to the printed agreement."
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.applicantName",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTimeIST",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.ipAddress",
+      "format": "text"
+    }
   }
 }

@@ -15,8 +15,8 @@ import uuid
 
 from anyio import from_thread
 from fastapi.responses import JSONResponse, Response
-from adapters.salesforce_topup import TOPUP_TYPE, TERMS_TYPE
 
+from adapters.salesforce_topup import TOPUP_TYPE, TERMS_TYPE
 from api.validation import read_body, validate_request
 from models.schemas import GeneratePdfBase64Response
 from services.audit import signature
@@ -100,7 +100,11 @@ def pipeline(request, as_json):
                 )
                 os._exit(124)
 
-    headers = {"Cache-Control": "no-store", "X-Trace-Id": trace}
+    headers = {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Trace-Id": trace,
+    }
     try:
         if not authorized(request):
             raise DocumentError("AUTHENTICATION_FAILED", "Authentication failed.", 401)
@@ -137,7 +141,7 @@ def pipeline(request, as_json):
             )
         except Exception as exc:
             if not isinstance(exc, DocumentError) or exc.status >= 500:
-                state.health.failed_at = state.health.elapsed()
+                state.health.record_render_failure()
             raise
         event.update(
             page_count=count,

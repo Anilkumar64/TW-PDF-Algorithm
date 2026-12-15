@@ -164,7 +164,7 @@ def resolve(body, field, *, standard=False):
             return field["when_present"]
         if kind == "date":
             return calendar_date(value).strftime("%d/%m/%Y")
-        if kind == "timestamp":
+        if kind in ("timestamp", "consent_timestamp"):
             if not isinstance(value, str) or not re.search(r"[T ]\d\d:\d\d", value):
                 invalid(f"{source} requires a date and time.")
             stamp = datetime.fromisoformat(value)
@@ -172,6 +172,8 @@ def resolve(body, field, *, standard=False):
                 invalid("eSignDateTime needs a timezone")
             if stamp.tzinfo:
                 stamp = stamp.astimezone(timezone(timedelta(hours=5, minutes=30)))
+            if kind == "consent_timestamp":
+                return stamp.strftime("%d-%m-%Y %H:%M:%S")
             return stamp.strftime("%d/%m/%Y %H:%M:%S IST")
         if kind in ("months", "count"):
             number = money_input(value)
@@ -237,6 +239,21 @@ def terms_value(body, field):
     ):
         return ABSENT
     return resolve(body, field, standard=True)
+
+
+def consent_footer_values(body, footer):
+    """Resolve the signer's details once. An e-sign timestamp alone cannot attest OTP consent."""
+    values = {}
+    for key in ("customer_name", "consent_date", "customer_ip"):
+        field = footer[key]
+        value = supplied(body, field["source"])
+        if value is ABSENT:
+            value = supplied(body, field.get("fallback"))
+        if value is not ABSENT:
+            values[key] = None if blank(value) else resolve(body, field)
+    if values.get("consent_date"):
+        values["confirmation"] = "Available From Customer"
+    return values
 
 
 def check_terms_rows(body, fields):

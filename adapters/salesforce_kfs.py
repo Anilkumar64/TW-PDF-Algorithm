@@ -9,7 +9,7 @@ from services.errors import DocumentError
 from settings import MAX_KFS_ROWS
 
 
-from adapters.salesforce_common import invalid, get, scalar, fields, joined, items
+from adapters.salesforce_common import blank, invalid, get, scalar, fields, joined, items
 
 from core.kfs_product import PRODUCT
 
@@ -164,8 +164,8 @@ def co_borrower_disclosures(body, language):
         for person in candidates:
             if not isinstance(person, dict):
                 invalid("Expected a co-borrower object.")
-            address = scalar(person, "residentialAddress.fullAddress")
-            if not address:
+            address = clean_text(scalar(person, "residentialAddress.fullAddress"))
+            if blank(address):
                 address = joined(
                     get(person, "residentialAddress"),
                     "addressLine1 addressLine2 locality landmark city state pincode",
@@ -174,9 +174,9 @@ def co_borrower_disclosures(body, language):
             address = clean_text(address)
             if language == "malayalam" and address:
                 address = malayalam_address(address, get(person, "residentialAddress"))
+            name = scalar(person, "accountName")
             values = {
-                "coborrower_name": scalar(person, "accountName")
-                or scalar(person, "applicantName"),
+                "coborrower_name": scalar(person, "applicantName") if blank(name) else name,
                 "coborrower_constitution": scalar(person, "accountRecordType"),
                 "coborrower_address": address,
             }
@@ -236,15 +236,13 @@ def kfs(body, trace_id, language):
         ("consent_ip_address", "ipAddress"),
         ("consent_mobile_number", "mobileNumber"),
     ):
-        if not data.get(field):
+        if blank(data.get(field)):
             value = scalar(body, "borrowerDetails." + key)
             if value is not None:
                 data[field] = value
     additional_fee_disclosures(body, data)
     account_name = scalar(body, "borrowerDetails.accountName")
-    if account_name is not None and (
-        not isinstance(account_name, str) or account_name.strip()
-    ):
+    if not blank(account_name):
         data["borrower_name"] = account_name
     if "borrower_address" in data:
         data["borrower_address"] = clean_text(data["borrower_address"])
@@ -261,10 +259,17 @@ def kfs(body, trace_id, language):
         )
         if address:
             data["borrower_address"] = clean_text(address)
+    # Compare identifiers as supplied. Numeric comparison would erase leading zeros.
+    alternate_id = scalar(body, "applicationDetails.webtopId")
+    if not blank(alternate_id):
+        primary_id = data.get("webtop_no")
+        if blank(primary_id):
+            data["webtop_no"] = alternate_id
+        elif type(primary_id) is not type(alternate_id) or primary_id != alternate_id:
+            invalid("Conflicting Salesforce Webtop identifiers.")
     for key, path in (
         ("sanctioned_loan_amount", "applicationDetails.approvedLoanAmount"),
         ("annual_percentage_rate", "aprCalculation.annualPercentageRate"),
-        ("webtop_no", "applicationDetails.webtopId"),
         ("broken_period_interest", "feeAndCharges.bpiCharges"),
         ("net_disbursed_amount", "feeAndCharges.netDisbursementAmount"),
     ):
@@ -273,7 +278,6 @@ def kfs(body, trace_id, language):
         elif (
             key in data
             and (value := scalar(body, path)) is not None
-            and key != "webtop_no"
         ):
             if amount(value) != amount(data[key]):
                 invalid("Conflicting Salesforce amounts for the same KFS disclosure.")

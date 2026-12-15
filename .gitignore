@@ -5,6 +5,8 @@ __pycache__/
 .ruff_cache/
 .coverage
 .env
+.env.*
+!.env.example
 *.sqlite*
 *.db*
 output/

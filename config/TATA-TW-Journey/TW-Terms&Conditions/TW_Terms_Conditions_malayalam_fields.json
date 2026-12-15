@@ -10,7 +10,7 @@
     ]
   },
   "template": "TW Terms and Conditions- v.08 (20260106)_Malayalam.pdf",
-  "template_sha256": "8075aca302237207c056110377c30ac632304a84f57693ab501fb94a77f48882",
+  "template_sha256": "218104ccb1a0d32993edbd2a98dd1f049c64b34ab3bab94c136f8d65b1c792d3",
   "page_count": 15,
   "defaults": {
     "font_name": "helv",
@@ -915,5 +915,53 @@
     "placeholder_removal": "only_when_rendering",
     "alias_or_fallback": "only_if_primary_absent",
     "zero_and_false": "render"
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.name",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTime",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.consentIpAddress",
+      "format": "text",
+      "fallback": "customerAcceptance.ipAddress"
+    }
   }
 }

@@ -1,6 +1,8 @@
 """Gunicorn master hooks for the optional independent probe listener."""
 
+import logging
 import os
+import re
 import signal
 import time
 from collections import deque
@@ -111,6 +113,45 @@ def _supervise(server, host, port):
         raise HaltServer("Health listener could not rebind", 1) from exc
 
 
+def _reclaim_abandoned(prefix):
+    """On restart remove only private registries whose master is confirmed gone."""
+    for path in Path(tempfile.gettempdir()).glob(prefix + "*"):
+        match = re.fullmatch(r"([1-9][0-9]{0,8})-[a-z0-9_]{8}", path.name[len(prefix):])
+        if not match:
+            continue
+        try:
+            try:
+                os.kill(int(match[1]), 0)
+            except ProcessLookupError:
+                pass  # The recorded master no longer exists in this PID namespace.
+            else:
+                continue
+            fd = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                owner = os.fstat(fd)
+                if owner.st_uid != os.getuid() or owner.st_mode & 0o077:
+                    continue
+                with os.scandir(fd) as entries:
+                    files = list(entries)
+                if not all(
+                    re.fullmatch(r"listener|[0-9]+(?:[.]tmp)?", entry.name)
+                    and entry.is_file(follow_symlinks=False)
+                    for entry in files
+                ):
+                    continue
+                for entry in files:
+                    os.unlink(entry.name, dir_fd=fd)
+                path.rmdir()
+            finally:
+                os.close(fd)
+        except FileNotFoundError:
+            continue  # Another startup has already reclaimed this registry.
+        except OSError as exc:
+            logging.getLogger("gunicorn.error").warning(
+                "Skipped unavailable heartbeat registry (%s)", type(exc).__name__
+            )
+
+
 def on_starting(server):
     """Supervise the listener on Gunicorn's regular master maintenance tick."""
     port = os.getenv("HEALTH_PORT")
@@ -120,7 +161,11 @@ def on_starting(server):
     host = os.getenv("HOST", "0.0.0.0").strip("[]")
     # Worker interpreter shutdown runs inherited weakref finalizers. Only
     # the master may remove this directory, explicitly in on_exit.
-    server.probe_directory = tempfile.TemporaryDirectory(prefix="pdf-health-", delete=False)
+    namespace = os.stat("/proc/self/ns/pid").st_ino
+    prefix = f"pdf-health-v1-{os.getuid()}-{namespace}-{port}-"
+    server.probe_directory = tempfile.TemporaryDirectory(
+        prefix=f"{prefix}{os.getpid()}-", delete=False
+    )
     os.environ["_PDF_HEALTH_DIRECTORY"] = server.probe_directory.name
     server.probe_restarts = deque()
     try:
@@ -128,6 +173,7 @@ def on_starting(server):
     except Exception:
         server.probe_directory.cleanup()
         raise
+    _reclaim_abandoned(prefix)
     # Gunicorn 27 reaps non-worker children without dispatching child_exit.
     # Chain this instance's maintenance call rather than fork with a watchdog thread.
     manage_workers = server.manage_workers

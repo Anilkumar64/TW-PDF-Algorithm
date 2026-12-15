@@ -1,7 +1,7 @@
 """Validate packaged templates and mappings once per worker at startup."""
 
 from services.kfs_consent import add_consent_captions
-from services.charge_layout import center_charges
+from services.charge_layout import center_table_text
 from services.timing import phase
 from copy import deepcopy
 from hashlib import sha256
@@ -345,6 +345,11 @@ def validate_mapping(mapping, document, kind, language):
             [c["key"] for c in table["columns"]] == list(COLUMNS),
             "repayment_table.columns must match the six schedule columns in order",
         )
+        require(
+            all(1.25 <= number(c.get("horizontal_padding", 3)) <= 3
+                for c in table["columns"]),
+            "Schedule horizontal padding must be between 1.25 and 3 points",
+        )
         widths = [number(c["width"]) for c in table["columns"]]
         require(
             all(w > 6 for w in widths) and abs(sum(widths) - body.width) < 0.02,
@@ -525,7 +530,9 @@ class TemplateManager:
                         data = prepared
                 details["mappingSchemaValid"] = True
             if kind == KFS_FORM_TYPE and mapping.get("charge_layout"):
-                data = center_charges(data, mapping["charge_layout"])
+                data = center_table_text(data, mapping["charge_layout"])
+            if kind == KFS_FORM_TYPE and (heading := mapping["repayment_table"].get("heading_layout")):
+                data = center_table_text(data, [heading], bold=True)
             if kind == KFS_FORM_TYPE and "consent_rows" in mapping:
                 data = add_consent_captions(
                     data, language, mapping["consent_rows"], config.parent / "fonts"

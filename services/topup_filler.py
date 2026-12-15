@@ -1,4 +1,4 @@
-"""Prepare fixed Top-Up annexures once and render isolated request copies."""
+"""Prepare standard and Top-Up T&C annexures and render isolated request copies."""
 
 from decimal import Decimal
 import pymupdf as pdf
@@ -8,18 +8,87 @@ from PIL import Image, ImageOps
 from adapters.salesforce_topup import (
     ABSENT,
     TERMS_TYPE,
+    TERMS_DOCUMENT,
     check_terms_rows,
+    consent_footer_values,
     resolve,
     terms_value,
 )
+from services import application_script
 from services.pdf_validator import photo_digest
 from services.errors import DocumentError
 from services.pdf_filler import populate
 from services.pdf_validator import Manifest, validate_output
 
 
+def check_consent_footer(doc, mapping):
+    """Keep repeated customer data in clear space in the left footer on every page."""
+    footer = mapping["consent_footer"]
+    fields = mapping["fields"]
+    if set(footer) != {"confirmation", "customer_name", "consent_date", "customer_ip"}:
+        raise ValueError("Invalid annexure consent fields")
+    if (
+        footer["customer_name"]["source"] != "customerAcceptance.customerName"
+        or footer["customer_name"]["fallback"] != fields["borrower_name"]["source"]
+        or footer["customer_ip"]["source"] != fields["ip_address"]["source"]
+        or footer["customer_ip"].get("fallback") != fields["ip_address"].get("fallback")
+    ):
+        raise ValueError("Unexpected annexure consent identity or IP source")
+    consent_source = (
+        "customerAcceptance.consentDateTime"
+        if mapping["document_type"] == TERMS_DOCUMENT
+        else "customerAcceptance.consentDateTimeIST"
+    )
+    if (
+        footer["consent_date"]["source"] != consent_source
+        or footer["consent_date"]["format"] != "consent_timestamp"
+        or "fallback" in footer["consent_date"]
+        or "alias" in footer["consent_date"]
+    ):
+        raise ValueError("Expected a dedicated OTP consent timestamp")
+    column = pdf.Rect(24, 786, 190, 837)
+    boxes = {key: pdf.Rect(field["rect"]) for key, field in footer.items()}
+    wrap = pdf.Rect(footer["customer_name"]["wrap_rect"])
+    for name_rect in (boxes["customer_name"], wrap):
+        layout = {**boxes, "customer_name": name_rect}
+        for key, box in layout.items():
+            if (
+                box.is_empty
+                or not column.contains(box)
+                or any(box.intersects(other) for k, other in layout.items() if k != key)
+            ):
+                raise ValueError("Invalid annexure footer layout")
+    for page in doc:
+        words = page.get_text("words", clip=column)
+        if not page.rect.contains(column) or [w[4] for w in words] != [
+            "OTP",
+            "Consent",
+            "Customer",
+            "Name:",
+            "Consent",
+            "Date:",
+            "Customer",
+            "IP:",
+        ]:
+            raise ValueError("Unexpected annexure footer labels")
+        name_label = pdf.Rect(words[3][:4])
+        label_midline = (name_label.y0 + name_label.y1) / 2
+        if any(
+            box.x0 <= name_label.x1 or not box.y0 < label_midline < box.y1
+            for box in (boxes["customer_name"], wrap)
+        ):
+            raise ValueError("Customer name must be beside its label")
+        if any(
+            box.contains(pdf.Point((x0 + x1) / 2, (y0 + y1) / 2))
+            for x0, y0, x1, y1, *_ in words
+            for box in (*boxes.values(), wrap)
+        ):
+            raise ValueError("Occupied annexure footer")
+
+
 def prepare_topup(doc, mapping):
     """Remove only confirmed placeholders in a verified template copy."""
+    check_consent_footer(doc, mapping)
     for key, field in mapping["fields"].items():
         if not ("placeholder_words" in field or "placeholder" in field):
             continue
@@ -58,6 +127,67 @@ def prepare_topup(doc, mapping):
         ):
             raise ValueError(f"Occupied Top-Up field {key}")
     return doc.tobytes(garbage=4, deflate=True)
+
+
+def footer_lines(body, mapping):
+    """Fit names beside the label, measuring Indic names with their shaped fonts."""
+    footer = mapping["consent_footer"]
+    minimum = mapping["defaults"]["minimum_font_size"]
+
+    def width(text):
+        """Measure at the smallest permitted size before using a second line."""
+        if text.isascii():
+            return pdf.get_text_length(text, fontname="tiro", fontsize=minimum)
+        scale = application_script.SCALE
+        return (
+            sum(
+                application_script.face(script, round(minimum * scale)).getlength(run)
+                for script, run in application_script.runs(text, "footer_customer_name")
+            )
+            / scale
+        )
+
+    for key, value in consent_footer_values(body, footer).items():
+        rect = footer[key]["rect"]
+        if (
+            key != "customer_name"
+            or not value
+            or " " not in value
+            or width(value) <= pdf.Rect(rect).width
+        ):
+            yield key, value, rect
+            continue
+        left, top, right, bottom = footer[key]["wrap_rect"]
+        middle = (top + bottom) / 2
+        # Both lines go through the normal overflow and PDF checks.
+        words = value.split(" ")
+        split = 1
+        while (
+            split < len(words) - 1
+            and width(" ".join(words[: split + 1])) <= right - left
+        ):
+            split += 1
+        yield key, " ".join(words[:split]), [left, top, right, middle]
+        yield key + "_continued", " ".join(words[split:]), [left, middle, right, bottom]
+
+
+def add_consent_fields(body, mapping, data):
+    """Expand the shared layout into page-specific entries for rendering and validation."""
+    for key, value, rect in footer_lines(body, mapping):
+        source = f"footer_{key}"
+        data[source] = value
+        for page in range(1, mapping["page_count"] + 1):
+            mapping["fields"][f"{source}_{page}"] = {
+                "source": source,
+                "page": page,
+                "rect": rect,
+                "vertical_alignment": "middle",
+                "type": "textbox",
+                "required": False,
+                "font_name": "tiro",
+                "font_size": 7.75,
+                "alignment": "left",
+            }
 
 
 def draw_signature(page, rect, value, manifest, key):
@@ -143,6 +273,7 @@ def fill_annexure(req, templates):
                 field["format"] = "currency"
             field["source"] = key
             data[key] = value
+        add_consent_fields(req.data, mapping, data)
         unused = populate(doc, mapping, data, manifest, financial=True)
         result = doc.tobytes(garbage=4, deflate=True)
     with pdf.open(stream=source, filetype="pdf") as original:

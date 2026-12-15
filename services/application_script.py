@@ -66,6 +66,8 @@ def draw_value(page, parts, text, rect, baseline, size, align):
         y = (rect.y0 + rect.y1 - height / SCALE) / 2
     else:
         # Keep below-baseline marks above the printed answer rule.
+        if height / SCALE > baseline - rect.y0 - 0.4:
+            return False
         y = max(rect.y0, min(baseline + top / SCALE, baseline - height / SCALE - 0.4))
     target = fitz.Rect(x, y, x + width / SCALE, y + height / SCALE)
     mask = Image.new("L", (width, height))

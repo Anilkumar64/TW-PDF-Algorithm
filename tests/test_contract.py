@@ -11,6 +11,7 @@ import threading
 import time
 
 from fastapi.testclient import TestClient
+from starlette.datastructures import State
 import pytest
 
 from settings import MAX_REQUEST_BYTES
@@ -154,6 +155,9 @@ def test_document_rejection(client, code):
 @pytest.mark.parametrize("code", ["PDF_GENERATION_FAILED", "PDF_VALIDATION_FAILED"])
 def test_render_failure(client, monkeypatch, code, caplog):
     """Verify safe client errors and logging for render and output validation failures."""
+    # Restore the worker failure window after this deliberately failed render.
+    monkeypatch.setattr(client.app.state.health, "failed_at", float("-inf"))
+
     def fail(*args):
         """Inject a renderer exception or a document validation failure."""
         if code == "PDF_GENERATION_FAILED":
@@ -437,6 +441,8 @@ def test_concurrent_sqlite_startup(tmp_path):
 @pytest.mark.parametrize("mode", [None, "0"])
 def test_audit_off(monkeypatch, approved_root, tmp_path, mode):
     """Verify the permitted audit-off modes skip signing and storage."""
+    # A nested lifespan must not replace the module fixture’s running worker.
+    monkeypatch.setattr(main.app, "state", State())
     monkeypatch.delenv("PDF_AUDIT_ENABLED", raising=False)
     if mode is not None:
         monkeypatch.setenv("PDF_AUDIT_ENABLED", mode)
@@ -469,6 +475,8 @@ def test_audit_off(monkeypatch, approved_root, tmp_path, mode):
 
 def test_production_refuses_disabled_audit(monkeypatch):
     """Prevent production startup when auditing is explicitly disabled."""
+    # A nested lifespan must not replace the module fixture’s running worker.
+    monkeypatch.setattr(main.app, "state", State())
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("PDF_API_KEY", "test")
     monkeypatch.setenv("PDF_AUDIT_ENABLED", "0")

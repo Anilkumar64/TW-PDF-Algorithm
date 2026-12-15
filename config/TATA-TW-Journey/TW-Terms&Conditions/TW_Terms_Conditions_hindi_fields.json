@@ -10,7 +10,7 @@
     ]
   },
   "template": "TW Terms and Conditions- v.08 (20260106)_Hindi.pdf",
-  "template_sha256": "9ed22c9eb3d6440f85d4c4256039bd6b6ed8d06d085eaf214963b2823486c19f",
+  "template_sha256": "170a9d5d9e8b57787a0ff68686c67c27c04d18dbe2203523cf0b14f55d21468d",
   "page_count": 14,
   "defaults": {
     "font_name": "helv",
@@ -34,9 +34,9 @@
       "page": 8,
       "rect": [
         158,
-        139.7,
+        131.7,
         502,
-        156.9
+        148.9
       ],
       "required": false,
       "format": "text",
@@ -48,9 +48,9 @@
       "page": 8,
       "rect": [
         158,
-        159.5,
+        151.5,
         502,
-        176.8
+        168.8
       ],
       "required": false,
       "format": "date",
@@ -62,9 +62,9 @@
       "page": 8,
       "rect": [
         297,
-        179.4,
+        171.4,
         502,
-        196.6
+        188.6
       ],
       "required": false,
       "format": "text",
@@ -76,9 +76,9 @@
       "page": 8,
       "rect": [
         297,
-        199.2,
+        191.2,
         502,
-        216.5
+        208.5
       ],
       "required": false,
       "format": "text",
@@ -90,9 +90,9 @@
       "page": 8,
       "rect": [
         297,
-        218.35,
+        210.35,
         502,
-        237.05
+        229.05
       ],
       "required": false,
       "format": "address",
@@ -114,9 +114,9 @@
       "page": 8,
       "rect": [
         297,
-        238.9,
+        230.9,
         502,
-        256.2
+        248.2
       ],
       "required": false,
       "format": "text",
@@ -128,9 +128,9 @@
       "page": 8,
       "rect": [
         297,
-        258.8,
+        250.8,
         502,
-        276.0
+        268.0
       ],
       "required": false,
       "format": "text",
@@ -142,9 +142,9 @@
       "page": 8,
       "rect": [
         297,
-        277.85,
+        269.85,
         502,
-        296.65
+        288.65
       ],
       "required": false,
       "format": "address",
@@ -166,9 +166,9 @@
       "page": 8,
       "rect": [
         334,
-        298.5,
+        290.5,
         502,
-        319.1
+        311.1
       ],
       "required": false,
       "format": "text",
@@ -180,9 +180,9 @@
       "page": 8,
       "rect": [
         334,
-        321.7,
+        313.7,
         502,
-        339.0
+        331.0
       ],
       "required": false,
       "format": "text",
@@ -194,9 +194,9 @@
       "page": 8,
       "rect": [
         334,
-        341.6,
+        333.6,
         502,
-        358.8
+        350.8
       ],
       "required": false,
       "format": "text",
@@ -208,9 +208,9 @@
       "page": 8,
       "rect": [
         334,
-        361.4,
+        353.4,
         502,
-        378.7
+        370.7
       ],
       "required": false,
       "format": "text",
@@ -222,9 +222,9 @@
       "page": 8,
       "rect": [
         334,
-        381.3,
+        373.3,
         502,
-        398.5
+        390.5
       ],
       "required": false,
       "format": "text",
@@ -236,9 +236,9 @@
       "page": 8,
       "rect": [
         334,
-        401.1,
+        393.1,
         502,
-        418.4
+        410.4
       ],
       "required": false,
       "format": "currency",
@@ -250,28 +250,28 @@
       "page": 8,
       "rect": [
         288,
-        421.0,
+        413.0,
         502,
-        463.4
+        455.4
       ],
       "required": false,
       "format": "city_tick",
       "tick_centers": {
         "Delhi": [
           171.0,
-          431.4
+          423.4
         ],
         "Kolkata": [
           211.4,
-          431.4
+          423.4
         ],
         "Chennai": [
           249.4,
-          431.4
+          423.4
         ],
         "Kochi": [
           275.0,
-          431.4
+          423.4
         ]
       }
     },
@@ -281,28 +281,28 @@
       "page": 8,
       "rect": [
         288,
-        466.0,
+        458.0,
         502,
-        508.5
+        500.5
       ],
       "required": false,
       "format": "city_tick",
       "tick_centers": {
         "Delhi": [
           171.0,
-          476.4
+          468.4
         ],
         "Kolkata": [
           211.4,
-          476.4
+          468.4
         ],
         "Chennai": [
           249.4,
-          476.4
+          468.4
         ],
         "Kochi": [
           275.0,
-          476.4
+          468.4
         ]
       }
     },
@@ -340,9 +340,9 @@
       "page": 10,
       "rect": [
         234,
-        157.9,
+        149.9,
         330,
-        181.0
+        173.0
       ],
       "required": false,
       "format": "text",
@@ -353,9 +353,9 @@
       ],
       "placeholder_rect": [
         232.8,
-        157.2,
+        149.2,
         331.2,
-        181.70000000000002
+        173.7
       ]
     },
     "sanctioned_loan_amount": {
@@ -364,9 +364,9 @@
       "page": 10,
       "rect": [
         334,
-        183.6,
+        175.6,
         558,
-        195.5
+        187.5
       ],
       "required": false,
       "format": "currency"
@@ -377,9 +377,9 @@
       "page": 10,
       "rect": [
         334,
-        251.7,
+        243.7,
         558,
-        263.6
+        255.6
       ],
       "required": false,
       "format": "months"
@@ -390,9 +390,9 @@
       "page": 10,
       "rect": [
         214,
-        301.8,
+        293.8,
         261,
-        386.9
+        378.9
       ],
       "required": false,
       "format": "count"
@@ -403,9 +403,9 @@
       "page": 10,
       "rect": [
         265,
-        301.8,
+        293.8,
         370,
-        386.9
+        378.9
       ],
       "required": false,
       "format": "currency"
@@ -416,9 +416,9 @@
       "page": 10,
       "rect": [
         214,
-        389.5,
+        381.5,
         261,
-        412.6
+        404.6
       ],
       "required": false,
       "format": "rate",
@@ -428,9 +428,9 @@
       ],
       "placeholder_rect": [
         212.8,
-        388.8,
+        380.8,
         262.2,
-        413.29999999999995
+        405.3
       ]
     },
     "processing_fee": {
@@ -439,9 +439,9 @@
       "page": 10,
       "rect": [
         265,
-        569.3,
+        561.3,
         340,
-        582.2
+        574.2
       ],
       "required": false,
       "format": "currency"
@@ -452,9 +452,9 @@
       "page": 10,
       "rect": [
         431,
-        584.8,
+        576.8,
         558,
-        597.7
+        589.7
       ],
       "required": false,
       "format": "currency"
@@ -465,9 +465,9 @@
       "page": 10,
       "rect": [
         431,
-        600.3,
+        592.3,
         558,
-        613.2
+        605.2
       ],
       "required": false,
       "format": "currency"
@@ -478,9 +478,9 @@
       "page": 10,
       "rect": [
         431,
-        615.8,
+        607.8,
         558,
-        628.7
+        620.7
       ],
       "required": false,
       "format": "currency"
@@ -491,9 +491,9 @@
       "page": 10,
       "rect": [
         431,
-        662.3,
+        654.3,
         558,
-        675.2
+        667.2
       ],
       "required": false,
       "format": "currency"
@@ -504,9 +504,9 @@
       "page": 10,
       "rect": [
         265,
-        677.8,
+        669.8,
         340,
-        690.7
+        682.7
       ],
       "required": false,
       "format": "currency"
@@ -517,9 +517,9 @@
       "page": 10,
       "rect": [
         265,
-        693.3,
+        685.3,
         340,
-        706.2
+        698.2
       ],
       "required": false,
       "format": "currency"
@@ -530,9 +530,9 @@
       "page": 10,
       "rect": [
         431,
-        708.8,
+        700.8,
         558,
-        721.7
+        713.7
       ],
       "required": false,
       "format": "currency"
@@ -543,9 +543,9 @@
       "page": 10,
       "rect": [
         265,
-        724.3,
+        716.3,
         340,
-        737.2
+        729.2
       ],
       "required": false,
       "format": "currency",
@@ -557,9 +557,9 @@
       "page": 10,
       "rect": [
         265,
-        739.8,
+        731.8,
         558,
-        752.7
+        744.7
       ],
       "required": false,
       "format": "rate",
@@ -571,9 +571,9 @@
       "page": 10,
       "rect": [
         344,
-        584.8,
+        576.8,
         427,
-        597.7
+        589.7
       ],
       "required": false,
       "format": "frequency",
@@ -585,9 +585,9 @@
       "page": 10,
       "rect": [
         109.8,
-        646.3,
+        638.3,
         210,
-        660.2
+        652.2
       ],
       "required": false,
       "format": "frequency",
@@ -600,9 +600,9 @@
       "page": 10,
       "rect": [
         214,
-        646.8,
+        638.8,
         261,
-        659.7
+        651.7
       ],
       "required": false,
       "format": "frequency",
@@ -614,9 +614,9 @@
       "page": 10,
       "rect": [
         265,
-        646.8,
+        638.8,
         340,
-        659.7
+        651.7
       ],
       "required": false,
       "format": "currency"
@@ -662,9 +662,9 @@
       "page": 10,
       "rect": [
         214,
-        584.8,
+        576.8,
         261,
-        597.7
+        589.7
       ],
       "required": false,
       "format": "text"
@@ -675,9 +675,9 @@
       "page": 10,
       "rect": [
         265,
-        584.8,
+        576.8,
         340,
-        597.7
+        589.7
       ],
       "required": false,
       "format": "text"
@@ -688,9 +688,9 @@
       "page": 10,
       "rect": [
         344,
-        646.8,
+        638.8,
         427,
-        659.7
+        651.7
       ],
       "required": false,
       "format": "text"
@@ -701,9 +701,9 @@
       "page": 10,
       "rect": [
         431,
-        646.8,
+        638.8,
         558,
-        659.7
+        651.7
       ],
       "required": false,
       "format": "text"
@@ -924,5 +924,53 @@
     "placeholder_removal": "only_when_rendering",
     "alias_or_fallback": "only_if_primary_absent",
     "zero_and_false": "render"
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.name",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTime",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.consentIpAddress",
+      "format": "text",
+      "fallback": "customerAcceptance.ipAddress"
+    }
   }
 }

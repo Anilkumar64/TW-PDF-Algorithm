@@ -38,9 +38,10 @@ def generate_table_pdf(rows, columns, *, row_height, font_size, available_height
     """Render a fixed-height schedule fragment after checking that its cells fit."""
     font_name = "Helvetica-Bold"
     widths = [c["width"] for c in columns]
+    padding = [c.get("horizontal_padding", 3) for c in columns]
     for index, row in enumerate(rows, row_offset):
-        for text, column in zip(row, columns):
-            if stringWidth(text, font_name, font_size) > column["width"] - 6:
+        for text, column, pad in zip(row, columns, padding):
+            if stringWidth(text, font_name, font_size) > column["width"] - 2 * pad:
                 field = f"repaymentSchedule[{index}].{column['key']}"
                 raise field_overflow(field, page, language)
     style = [
@@ -50,9 +51,11 @@ def generate_table_pdf(rows, columns, *, row_height, font_size, available_height
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("GRID", (0, 0), (-1, -1), 0.4, (0, 0, 0)),
     ]
-    for edge, pad in [("LEFT", 3), ("RIGHT", 3), ("TOP", 1), ("BOTTOM", 1)]:
+    for edge, pad in [("TOP", 1), ("BOTTOM", 1)]:
         style.append((edge + "PADDING", (0, 0), (-1, -1), pad))
     for i, col in enumerate(columns):
+        style.append(("LEFTPADDING", (i, 0), (i, -1), padding[i]))
+        style.append(("RIGHTPADDING", (i, 0), (i, -1), padding[i]))
         style.append(("ALIGN", (i, 0), (i, -1), col["alignment"]))
     table = Table(
         rows, colWidths=widths, rowHeights=row_height, style=TableStyle(style)

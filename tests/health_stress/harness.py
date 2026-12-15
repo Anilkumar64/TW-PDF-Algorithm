@@ -277,6 +277,9 @@ class Rig:
             self.thread.join(4)
         self.stop()
         folder.mkdir(parents=True, exist_ok=True)
+        flood = self.root / "flood.jsonl"
+        if flood.exists():
+            shutil.copy(flood, folder / "flood.jsonl")
         if self.log.exists():
             shutil.copy(self.log, folder / "service.log")
         with (folder / "probes.jsonl").open("w") as out:

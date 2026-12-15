@@ -8,6 +8,7 @@ import json
 
 import pymupdf
 import pytest
+from PIL import Image
 
 from settings import MAX_KFS_ROWS
 from test_service import NAMES, payload
@@ -66,6 +67,29 @@ def read_result(response, route):
     return data
 
 
+def check_headings(doc, table):
+    """Measure visible heading ink on the first and repeated schedule grids."""
+    edges = (72.8, 150.4, 215.1, 307.3, 385.2, 449.0, 555.3)
+    start = table["source_page"] - 1
+    for index in (start, start + 1):
+        page = doc[index]
+        bottom = table["header_rect"][3]
+        if index != start:
+            bottom += table["continuation_header_y"] - table["header_rect"][1]
+        top = bottom - 41.4
+        strokes = [span["bbox"] for span in page.get_texttrace() if span["type"] == 1]
+        for left, right in zip(edges, edges[1:]):
+            cell = pymupdf.Rect(left + 1.5, top + 1.5, right - 1.5, bottom - 1.5)
+            assert any(cell.intersects(box) for box in strokes)
+            pix = page.get_pixmap(
+                clip=cell, matrix=pymupdf.Matrix(4, 4), colorspace=pymupdf.csGRAY
+            )
+            ink = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+            x0, y0, x1, y1 = ink.point(lambda v: 255 if v < 180 else 0).getbbox()
+            assert abs(x0 + x1 - pix.width) <= 8  # One point at 4x resolution
+            assert abs(y0 + y1 - pix.height) <= 8
+
+
 @pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
 @pytest.mark.parametrize(
     "kind,count",
@@ -93,6 +117,8 @@ def test_pair(client, language, kind, count):
             assert len(doc) > pages if count == MAX_KFS_ROWS else len(doc) >= pages
             text = " ".join(" ".join(page.get_text() for page in doc).split())
             assert NAMES[language] in text
+            if count == MAX_KFS_ROWS:
+                check_headings(doc, json.loads(mapping.read_bytes())["repayment_table"])
             results.append((text, len(doc)))
             for page in doc:
                 pix = page.get_pixmap(

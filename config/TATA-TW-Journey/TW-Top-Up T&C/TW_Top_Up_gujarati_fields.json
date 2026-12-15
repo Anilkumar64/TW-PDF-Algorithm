@@ -2,7 +2,7 @@
   "document_type": "TWO_WHEELER_TOPUP_LOAN_Annexure",
   "language": "gujarati",
   "template": "TW Top-Up Terms and Conditions- v.06 (20260106)_Gujarati.pdf",
-  "template_sha256": "45dd91ed910c2c37ed5463891eb0a7907ef4b1edb14924c1000e766cbd7f7479",
+  "template_sha256": "436b0b1c621965d648b260af4ab51c6e7965177d440142fbce308cfcb5a80f06",
   "page_count": 14,
   "defaults": {
     "font_name": "helv",
@@ -727,5 +727,52 @@
       "financedAssetDetails.advanceEMIAmount"
     ],
     "unprinted": "No alternative fee amounts, gross amounts, mobile numbers, extra IDs, requested terms, repayment mode, conditional flags or other unmapped fields are added to the printed agreement."
+  },
+  "consent_footer": {
+    "confirmation": {
+      "rect": [
+        70.35,
+        786.6,
+        189,
+        797
+      ]
+    },
+    "customer_name": {
+      "rect": [
+        88,
+        800.3,
+        189,
+        810.7
+      ],
+      "source": "customerAcceptance.customerName",
+      "fallback": "borrowerDetails.applicantName",
+      "format": "text",
+      "wrap_rect": [
+        88,
+        797.1,
+        189,
+        814.95
+      ]
+    },
+    "consent_date": {
+      "rect": [
+        76,
+        815,
+        189,
+        825.4
+      ],
+      "source": "customerAcceptance.consentDateTimeIST",
+      "format": "consent_timestamp"
+    },
+    "customer_ip": {
+      "rect": [
+        76,
+        825.6,
+        189,
+        836
+      ],
+      "source": "customerAcceptance.ipAddress",
+      "format": "text"
+    }
   }
 }

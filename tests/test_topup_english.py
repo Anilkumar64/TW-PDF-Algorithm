@@ -17,6 +17,7 @@ from adapters.salesforce_topup import topup
 FOLDER = JOURNEY / "TW-Top-Up T&C"
 CONFIG = BASE_DIR / "config" / FOLDER / "TW_Top_Up_english_fields.json"
 FIXTURE = Path(__file__).parent / "fixtures/topup-english.json"
+FOOTER = pdf.Rect(24, 786, 190, 837)
 
 
 LOAN_DETAIL_VALUES = (
@@ -58,12 +59,12 @@ def preview(body, language="english"):
             assert not saved[5].search_for(
                 "Loan details section", clip=pdf.Rect(0, 720, 595, 780)
             )
-            (heading,) = saved[6].search_for("Loan details section")
-            (part,) = saved[6].search_for("Part A")
-            (label,) = saved[6].search_for("Loan Details:")
+            (heading,) = saved[7].search_for("Loan details section")
+            (part,) = saved[7].search_for("Part A")
+            (label,) = saved[7].search_for("Loan Details:")
             assert heading.y1 < part.y0 < part.y1 < label.y0
-            assert not saved[8].search_for("<IRR %>")
-            assert not saved[8].search_for("Webtop No.")
+            assert not saved[9].search_for("<IRR %>")
+            assert not saved[9].search_for("Webtop No.")
         for key, field in mapping["fields"].items():
             page = saved[field["page"] - 1]
             if "tick_centers" in field and (body.get("borrowerDetails") or {}).get(
@@ -99,10 +100,10 @@ def test_english_annexure(scenario):
         body["loanDetails"]["emiAmount"] = 0
         body["feeAndCharges"]["processingFee"]["amountExcludingGST"] = -423.728813559322
     with pdf.open(stream=preview(body)) as doc:
-        assert ("Kiran Rao" in doc[6].get_text()) == (scenario in ("joint", "zero"))
+        assert ("Kiran Rao" in doc[7].get_text()) == (scenario in ("joint", "zero"))
         if scenario == "zero":
-            assert "-423.73" in doc[8].get_text()
-            assert doc[8].get_textbox(pdf.Rect(264, 318, 367, 390)).strip() == "0.00"
+            assert "-423.73" in doc[9].get_text()
+            assert doc[9].get_textbox(pdf.Rect(264, 318, 367, 390)).strip() == "0.00"
 
 
 def test_conflicting_apr():
@@ -122,7 +123,11 @@ def test_other_printed_cities(city):
         consentDateTimeIST=None, eSignDateTime="2026-12-14T04:55:40Z"
     )
     with pdf.open(stream=preview(body)) as doc:
-        assert "14/12/2026 10:25:40 IST" in doc[7].get_text()
+        assert "14/12/2026 10:25:40 IST" in doc[8].get_text()
+        for page in doc:
+            footer = page.get_text(clip=FOOTER, sort=True)
+            assert "Available From Customer" not in footer
+            assert "Consent Date: NA" in footer
 
 
 @pytest.mark.parametrize("case", ["populated", "absent", "zero", "negative", "null"])
@@ -167,20 +172,20 @@ def test_fee_cells(case):
             return " ".join(doc[page - 1].get_textbox(pdf.Rect(*rect)).split())
 
         assert [
-            cell(9, 126, 677, 211, 689),
-            cell(9, 214, 677, 261, 689),
-            cell(9, 264, 677, 337, 689),
-            cell(10, 265, 160, 549, 172),
-            cell(10, 265, 337, 549, 349),
+            cell(10, 126, 677, 211, 689),
+            cell(10, 214, 677, 261, 689),
+            cell(10, 264, 677, 337, 689),
+            cell(11, 265, 160, 549, 172),
+            cell(11, 265, 337, 549, 349),
         ] == expected
-        assert cell(9, 341, 615, 422, 627) == ("NA" if case == "null" else "One Time")
-        assert cell(9, 426, 615, 549, 627) == {"null": "NA", "zero": "0.00"}.get(
+        assert cell(10, 341, 615, 422, 627) == ("NA" if case == "null" else "One Time")
+        assert cell(10, 426, 615, 549, 627) == {"null": "NA", "zero": "0.00"}.get(
             case, "1,350.00"
         )
-        assert cell(9, 214, 660, 549, 675) == "NA NA NA NA"
-        assert cell(9, 214, 615, 337, 627) == "NA NA"
-        assert cell(9, 341, 677, 549, 689) == "NA NA"
-        assert "Rs. 600/-" in doc[9].get_text()
+        assert cell(10, 214, 660, 549, 675) == "NA NA NA NA"
+        assert cell(10, 214, 615, 337, 627) == "NA NA"
+        assert cell(10, 341, 677, 549, 689) == "NA NA"
+        assert "Rs. 600/-" in doc[10].get_text()
 
 
 def test_no_gross_substitution():
@@ -205,7 +210,7 @@ REGIONAL_LANGUAGES = (
 )
 
 
-@pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
+@pytest.mark.parametrize("language", ("english", *REGIONAL_LANGUAGES))
 @pytest.mark.parametrize("scenario", ["joint", "missing", "single"])
 def test_regional_annexure(language, scenario):
     """Verify English field parity, serialized values and unchanged surrounding artwork."""
@@ -244,6 +249,10 @@ def test_regional_annexure(language, scenario):
 
         if scenario == "missing":
             assert all(read(key) == "NA" for key in fields)
+            for page in doc:
+                assert page.get_text(clip=FOOTER).split() == (
+                    "OTP Consent Customer Name: Consent Date: Customer IP:".split()
+                )
             return
         assert read("borrower_name") == "Asha Rao"
         assert read("co_applicant_name") == (
@@ -263,6 +272,9 @@ def test_regional_annexure(language, scenario):
                 for page in doc:
                     before = original[page.number].get_pixmap()
                     after = page.get_pixmap()
+                    for field in mapping["consent_footer"].values():
+                        for pix in (before, after):
+                            pix.clear_with(255, pdf.Rect(field["rect"]).irect)
                     for field in fields.values():
                         if field["page"] != page.number + 1:
                             continue
@@ -279,6 +291,37 @@ def test_regional_annexure(language, scenario):
                     assert before.digest == after.digest, (language, page.number + 1)
 
 
+def assert_page_before_part_a(doc, mapping):
+    """Check the expected gap between the last terms page and Part A for each edition."""
+    index = mapping["fields"]["execution_place"]["page"] - 2
+    assert index > 0
+    has_blank_page = mapping["language"] not in {
+        "gujarati",
+        "hindi",
+        "malayalam",
+        "marathi",
+        "telugu",
+    }
+    last_terms_page = doc[index - 1] if has_blank_page else doc[index]
+    assert any(
+        "cms.rbi.org.in" in link.get("uri", "") for link in last_terms_page.get_links()
+    )
+    if not has_blank_page:
+        return
+    page = doc[index]
+    assert not page.get_links()
+    assert page.rect == doc[index + 1].rect
+    body = pdf.Rect(0, 44, page.rect.width, 785)
+    assert not page.get_text(clip=body).strip()
+    pix = page.get_pixmap(clip=body, colorspace=pdf.csGRAY)
+    assert pix.is_unicolor and pix.pixel(0, pix.y) == (255,)
+    assert "Customer Name:" in page.get_text(clip=FOOTER)
+    assert "TW Top-Up-20260106-Version6" in page.get_text()
+    assert any(
+        pdf.Rect(279, 8, 316, 42).contains(img["bbox"]) for img in page.get_image_info()
+    )
+
+
 @pytest.mark.parametrize("language", ("english", *REGIONAL_LANGUAGES))
 def test_loan_details_starts_on_fresh_page(language):
     """Keep the two centered titles and the table label together above row one."""
@@ -287,6 +330,7 @@ def test_loan_details_starts_on_fresh_page(language):
     )
     first = mapping["fields"]["execution_place"]
     with pdf.open(BASE_DIR / "templates" / FOLDER / mapping["template"]) as doc:
+        assert_page_before_part_a(doc, mapping)
         page = doc[first["page"] - 1]
         blocks = sorted(
             (b for b in page.get_text("blocks") if b[1] < first["rect"][1] - 3),
@@ -322,7 +366,65 @@ def test_topup_api(client, language):
     assert len(data) == result["sizeBytes"]
     with pdf.open(stream=data) as doc:
         assert len(doc) == config["page_count"] == result["pageCount"]
+        assert_page_before_part_a(doc, config)
         verify_topup_cells(doc, config)
+        for page in doc:
+            lines = page.get_text(clip=FOOTER, sort=True).splitlines()
+            assert [" ".join(line.split()) for line in lines if line.strip()] == [
+                "OTP Consent Available From Customer",
+                "Customer Name: Asha Rao",
+                "Consent Date: 14-12-2026 10:25:40",
+                "Customer IP: 192.0.2.38",
+            ]
+            assert page.get_text().count("20260106-Version6") == 1
+            images = [pdf.Rect(image["bbox"]) for image in page.get_image_info()]
+            assert sum(pdf.Rect(279, 8, 316, 42).contains(img) for img in images) == 1
+            assert (
+                sum(pdf.Rect(191, 788, 421, 826).contains(img) for img in images) == 1
+            )
+
+
+@pytest.mark.parametrize(
+    "language,name",
+    [
+        ("english", "MOHAMMED VISHWANATHA RAMAKRISHNAN SUBRAMANIAM"),
+        ("telugu", "ఆశా రావు"),
+        ("telugu", "వెంకట సత్యనారాయణ మూర్తి వైష్ణవ కుమార్"),
+        ("malayalam", "ശ്രീലക്ഷ്മി അനന്തകൃഷ്ണൻ നായർ"),
+        ("telugu", None),
+    ],
+)
+def test_consent_identity_and_timezone(language, name):
+    """Keep the customer's own name, complete IP and IST date on every page."""
+    body = json.loads(FIXTURE.read_bytes())
+    address = "2001:0db8:abcd:8888:ffff:ffff:ffff:ffff"
+    body["customerAcceptance"].update(
+        customerName=name,
+        consentDateTimeIST="2026-12-08T20:45:00Z",
+        ipAddress=address,
+    )
+    with pdf.open(stream=preview(body, language)) as doc:
+        for page in doc:
+            text = " ".join(page.get_text(clip=FOOTER).split())
+            assert (name or "NA") in text
+            assert "Asha Rao" not in text
+            assert "09-12-2026 02:15:00" in text
+            assert address in text
+
+
+def test_consent_absent_after_previous_request():
+    """An absent acceptance object must not inherit the last signer's information."""
+    body = json.loads(FIXTURE.read_bytes())
+    body["customerAcceptance"]["customerName"] = "Demo Signer"
+    with pdf.open(stream=preview(body)) as doc:
+        for page in doc:
+            assert "Customer Name: Demo Signer" in page.get_text(clip=FOOTER, sort=True)
+    del body["customerAcceptance"]
+    with pdf.open(stream=preview(body)) as doc:
+        for page in doc:
+            assert " ".join(page.get_text(clip=FOOTER, sort=True).split()) == (
+                "OTP Consent Customer Name: Asha Rao Consent Date: Customer IP:"
+            )
 
 
 def verify_topup_cells(doc, config):

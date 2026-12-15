@@ -1,4 +1,4 @@
-"""Position the existing, shaped text of KFS charge cells in their original grid."""
+"""Position the existing, shaped text of KFS table cells in their original grid."""
 from hashlib import sha256
 from math import isfinite
 
@@ -9,13 +9,13 @@ from services.pdf_validator import check_preserved
 
 
 def require(condition):
-    """Stop charge layout processing when a template constraint fails."""
+    """Stop table layout processing when a template constraint fails."""
     if not condition:
-        raise DocumentError("MAPPING_INVALID", "Invalid KFS charge layout.", 409)
+        raise DocumentError("MAPPING_INVALID", "Invalid KFS table layout.", 409)
 
 
-def center_charges(original, layout):
-    """Center existing charge text while protecting content outside the mapped cells."""
+def center_table_text(original, layout, *, bold=False):
+    """Center existing text while protecting content outside the mapped cells."""
     with fitz.open(stream=original, filetype="pdf") as result, fitz.open(
         stream=original, filetype="pdf"
     ) as reference:
@@ -36,10 +36,19 @@ def center_charges(original, layout):
             cursor = 0
             for start, end, matrix in sorted(edits):
                 require(cursor <= start < end <= len(content))
-                pieces.extend((content[cursor:start], matrix, content[start:end], b"\nQ "))
+                block = content[start:end]
+                if bold:
+                    # Fill and stroke the original shaped glyphs. The enclosing
+                    # q/Q confines the added weight to this heading fragment.
+                    block = b"0.35 w 1 j 0 G BT 2 Tr " + block[2:]
+                pieces.extend((content[cursor:start], matrix, block, b"\nQ "))
                 cursor = end
             pieces.append(content[cursor:])
             result.update_stream(streams[0], b"".join(pieces))
+            if bold:
+                # Match the stream normalization performed by schedule redaction
+                # before comparing the untouched header pixels during validation.
+                page.clean_contents()
             boxes = [fitz.Rect(box) for box in plan["regions"]]
             require(all(page.rect.contains(box) and not box.is_empty for box in boxes))
             check_preserved(reference[page.number], page, boxes)

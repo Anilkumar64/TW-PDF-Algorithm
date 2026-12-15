@@ -69,6 +69,9 @@ class ResourceMonitor:
                 result = subprocess.run(
                     [
                         sys.executable,
+                        "-B",
+                        "-E",
+                        "-s",
                         "-m",
                         "services.resource_monitor",
                         str(self.manager.root),
@@ -76,6 +79,7 @@ class ResourceMonitor:
                         str(int(key[2])),
                     ],
                     cwd=Path(__file__).resolve().parents[1],
+                    env={"REQUIRE_TEMPLATE_APPROVAL": str(int(self.manager.require_approval))},
                     capture_output=True,
                     timeout=5,
                 )

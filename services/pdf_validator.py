@@ -41,6 +41,7 @@ class Manifest:
     signatures: dict = field(default_factory=dict)
     ticks: dict = field(default_factory=dict)
     photo_regions: dict = field(default_factory=dict)
+    photo_digests: dict = field(default_factory=dict)
     configured: set = field(default_factory=set)
     skipped: dict = field(default_factory=dict)
     entries: list = field(default_factory=list)
@@ -254,7 +255,9 @@ def validate_output(
                             ))
                             permitted.append(box)
                     if i in manifest.photo_regions:
-                        permitted.append(manifest.photo_regions[i])
+                        frame = manifest.photo_regions[i]
+                        check(photo_digest(dest, frame) == manifest.photo_digests.get(i))
+                        permitted.append(frame)
                     if i == manifest.schedule_page:
                         permitted.extend(
                             fitz.Rect(table[key]) for key in ("body_rect", "notes_rect")

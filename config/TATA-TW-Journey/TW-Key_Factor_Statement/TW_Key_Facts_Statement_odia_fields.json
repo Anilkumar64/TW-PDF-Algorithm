@@ -611,12 +611,12 @@
       },
       {
         "key": "outstanding_principal",
-        "width": 91.54999389648435,
+        "width": 92.19998168945312,
         "alignment": "CENTER"
       },
       {
         "key": "principal",
-        "width": 78.55001220703127,
+        "width": 77.9000244140625,
         "alignment": "CENTER"
       },
       {
@@ -635,9 +635,173 @@
       0.0,
       595.303955078125,
       85.39276885986328
-    ]
+    ],
+    "heading_layout": {
+      "page": 7,
+      "sha256": "41d6904d26cc7cbbd1b5100f42a841e75ef128c9f7533029e63545dafe68bc38",
+      "regions": [
+        [
+          72.6,
+          114.25,
+          555.5,
+          156.65
+        ]
+      ],
+      "lines": [
+        [
+          1,
+          10.2,
+          -13.2508,
+          [
+            [
+              3382,
+              3851
+            ],
+            [
+              3902,
+              3940
+            ]
+          ]
+        ],
+        [
+          1,
+          -0.45,
+          -6.3508,
+          [
+            [
+              3978,
+              4368
+            ]
+          ]
+        ],
+        [
+          1,
+          -0.35,
+          -6.3508,
+          [
+            [
+              4458,
+              4662
+            ]
+          ]
+        ],
+        [
+          1,
+          -0.4,
+          -5.0508,
+          [
+            [
+              4700,
+              5337
+            ]
+          ]
+        ],
+        [
+          1,
+          -0.3,
+          -4.6508,
+          [
+            [
+              5441,
+              5480
+            ],
+            [
+              5518,
+              5870
+            ],
+            [
+              5921,
+              5960
+            ]
+          ]
+        ],
+        [
+          1,
+          17.65,
+          -5.8508,
+          [
+            [
+              5999,
+              6373
+            ]
+          ]
+        ],
+        [
+          1,
+          -0.75,
+          -6.0508,
+          [
+            [
+              6425,
+              6463
+            ],
+            [
+              6502,
+              6856
+            ],
+            [
+              6908,
+              6946
+            ]
+          ]
+        ],
+        [
+          1,
+          17.0,
+          -5.7508,
+          [
+            [
+              6985,
+              7195
+            ]
+          ]
+        ],
+        [
+          1,
+          -6.0,
+          -6.1508,
+          [
+            [
+              7247,
+              7286
+            ],
+            [
+              7325,
+              7677
+            ],
+            [
+              7729,
+              7768
+            ]
+          ]
+        ],
+        [
+          1,
+          0.15,
+          -13.2508,
+          [
+            [
+              7807,
+              8190
+            ],
+            [
+              8242,
+              8281
+            ],
+            [
+              8320,
+              8670
+            ],
+            [
+              8722,
+              8761
+            ]
+          ]
+        ]
+      ]
+    }
   },
   "schema_version": 2,
-  "mapping_version": "odia-original-review-1-additional-fee-v1-apr-center-v1-disclosure-center-v1-charge-center-v1-schedule-center-v1-consent-v1-bold-rows-v1-prepared-regular-consent",
+  "mapping_version": "odia-original-review-1-additional-fee-v1-apr-center-v1-disclosure-center-v1-charge-center-v1-schedule-center-v1-consent-v1-bold-rows-v1-prepared-regular-consent-grid-v2-headings-v1",
   "template_sha256": "bf69eb3a9371156423f4b8048b601c0b0f103c5888a2bcafb95dda37df181433"
 }
