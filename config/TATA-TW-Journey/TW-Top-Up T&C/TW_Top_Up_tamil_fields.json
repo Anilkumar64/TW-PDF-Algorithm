@@ -570,6 +570,30 @@
       "format": "frequency",
       "when_present": "One Time"
     },
+    "valuation_fees": {
+      "source": null,
+      "type": "textbox",
+      "page": 15,
+      "rect": [
+        163,
+        280,
+        202,
+        304
+      ],
+      "required": false,
+      "format": "currency",
+      "alignment": "right",
+      "label_rect": [
+        102,
+        279.5,
+        202,
+        304.2
+      ],
+      "label_lines": [
+        "மதிப்பீட்டுக்",
+        "கட்டணங்கள்"
+      ]
+    },
     "additional_fee_label": {
       "source": "feeAndCharges.additionalProcessingFee.displayLabel",
       "type": "textbox",

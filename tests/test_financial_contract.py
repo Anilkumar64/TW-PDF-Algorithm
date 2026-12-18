@@ -101,7 +101,7 @@ def test_independent_disclosures():
         ("number_of_epis", "invalid"),
         ("date", "31/02/2026"),
         ("installment_no", 3),
-        ("interest", "1.005"),
+        ("interest", "9999999999999999.995"),
         ("interest", None),
         ("date_of_kfs", False),
         ("number_of_epis", True),
@@ -125,6 +125,21 @@ def test_contract_types(field, value):
         KfsRequest.model_validate(data)
 
 
+@pytest.mark.parametrize("raw,printed", [
+    ("1.005", "1.01"), ("-1.005", "-1.01"), ("0.004", "0.00"),
+    ("790.677966101694915254237288135593", "790.68"),
+])
+def test_currency_precision(raw, printed):
+    """Apply half-up rounding to money without rounding interest rates or adjusting totals."""
+    data = schedule()
+    data["repaymentSchedule"][1]["interest"] = raw
+    data["data"].update(processing_fee=raw, interest_rate="12.34567")
+    req = KfsRequest.model_validate(data)
+    assert req.data.processing_fee == req.repaymentSchedule[1].interest == Decimal(printed)
+    assert req.data.interest_rate == Decimal("12.34567")
+    assert req.repaymentSchedule[1].total == Decimal("201.01")
+
+
 @pytest.mark.parametrize("value", [True, "not a price", "NaN", "1e33"])
 def test_money_type(value):
     """Reject invalid monetary inputs before rendering."""
@@ -133,7 +148,7 @@ def test_money_type(value):
 
 
 def test_calendar_and_fee_precision():
-    """Check leap-day parsing and paise rounding for the fee and GST split."""
+    """Check leap-day parsing and paise rounding without inferring a tax amount."""
     assert calendar_date("29-02-2028").day == 29
     with pytest.raises(ValueError):
         calendar_date("2026/12/04")
@@ -151,7 +166,7 @@ def test_calendar_and_fee_precision():
         fields,
     )
     assert fields["other_charges"] == Decimal("423.73")
-    assert fields["total_gst"] == Decimal("76.27")
+    assert "total_gst" not in fields
 
 
 def test_scalar_contract():

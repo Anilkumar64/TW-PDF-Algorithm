@@ -63,6 +63,9 @@ def preview(body, language="hindi"):
     with pdf.open(stream=result) as saved:
         assert len(saved) == mapping["page_count"]
         for key, field in mapping["fields"].items():
+            if key == "valuation_fees":
+                # The legacy fixture has no direct valuation amount.
+                continue
             page = saved[field["page"] - 1]
             if "tick_centers" in field and (body.get("borrowerDetails") or {}).get(
                 "arbitrationJurisdiction"
@@ -103,12 +106,15 @@ def test_annexure_scenarios(scenario):
             assert doc[11].get_textbox(pdf.Rect(260, 312, 343, 397.8)).strip() == "0.00"
 
 
-def test_conflicting_apr():
-    """Reject competing APR values for the same disclosure."""
+def test_competing_apr():
+    """The mapped APR wins, with calculated APR used only as a fallback."""
     body = json.loads(FIXTURE.read_bytes())
     body["aprCalculation"]["calculatedAPR"] = 99
-    with pytest.raises(DocumentError, match="Conflicting"):
-        preview(body)
+    field = json.loads(CONFIG.read_bytes())["fields"]["annual_percentage_rate"]
+    for expected in ("23.75", "99"):
+        with pdf.open(stream=preview(body)) as doc:
+            assert doc[field["page"] - 1].get_textbox(field["rect"]).strip() == expected
+        body["aprCalculation"].pop("annualPercentageRate", None)
 
 
 @pytest.mark.parametrize("city", ["Delhi", "Kolkata", "Kochi"])
@@ -233,7 +239,7 @@ def test_regional_annexure(language, scenario):
             return " ".join(doc[f["page"] - 1].get_textbox(pdf.Rect(f["rect"])).split())
 
         if scenario == "missing":
-            assert all(read(key) == "NA" for key in fields)
+            assert all(read(key) == "NA" for key in fields if key != "valuation_fees")
             for page in doc:
                 assert page.get_text(clip=FOOTER).split() == (
                     "OTP Consent Customer Name: Consent Date: Customer IP:".split()
@@ -451,7 +457,12 @@ def test_consent_absent_after_previous_request():
 def verify_topup_cells(doc, config):
     """Compare every serialized cell with the independently specified fixture values."""
     expected = json.loads(FIXTURE.with_name("topup-expected.json").read_bytes())
-    assert expected.keys() == config["fields"].keys()
+    assert expected.keys() | {"valuation_fees"} == config["fields"].keys()
+    valuation = config["fields"]["valuation_fees"]
+    area = pdf.Rect(valuation.get("label_rect", valuation["rect"]))
+    with pdf.open(BASE_DIR / "templates" / FOLDER / config["template"]) as original:
+        index = valuation["page"] - 1
+        assert doc[index].get_pixmap(clip=area).digest == original[index].get_pixmap(clip=area).digest
     pages = {}
     for key, value in expected.items():
         field = config["fields"][key]

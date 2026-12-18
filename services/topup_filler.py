@@ -13,6 +13,7 @@ from adapters.salesforce_topup import (
     check_terms_rows,
     consent_footer_values,
     resolve,
+    supplied,
     terms_value,
 )
 from services import application_script
@@ -122,9 +123,12 @@ def prepare_topup(doc, mapping):
                 if char["c"].strip()
             ]
         left, top, right, bottom = field["rect"]
+        # Two editions need the verified valuation caption reset at a smaller size.
+        label = pdf.Rect(field["label_rect"]) if "label_rect" in field else None
         if any(
             x1 > left and x0 < right and y1 > top and y0 < bottom
             for x0, y0, x1, y1 in pages[index]
+            if label is None or not label.contains(pdf.Rect(x0, y0, x1, y1))
         ):
             raise ValueError(f"Occupied Top-Up field {key}")
     return doc.tobytes(garbage=4, deflate=True)
@@ -238,6 +242,28 @@ def fit_proposal_number(value, field, defaults):
     return value[:split] + "\n" + value[split:]
 
 
+def fit_valuation_label(doc, field, mapping, data, manifest):
+    """Fit the original caption beside the amount inside a narrow valuation label cell."""
+    page = doc[field["page"] - 1]
+    clip = pdf.Rect(field["label_rect"])
+    manifest.replaced_placeholders.setdefault(page.number, []).append(clip)
+    page.add_redact_annot(clip, fill=False)
+    page.apply_redactions(images=0, graphics=0)
+    lines = field["label_lines"]
+    height = clip.height / len(lines)
+    for index, text in enumerate(lines):
+        key = f"valuation_label_{index}"
+        top = clip.y0 + index * height
+        data[key] = text
+        mapping["fields"][key] = {
+            "page": field["page"],
+            "type": "textbox",
+            "rect": [clip.x0, top, field["rect"][0] - 2, top + height],
+            "required": True,
+            "alignment": "left",
+        }
+
+
 def fill_annexure(req, templates):
     """Resolve the annexure, mark both legal options and verify the serialized PDF."""
     source, mapping = templates.resolve(req.formType, req.language)
@@ -250,6 +276,12 @@ def fill_annexure(req, templates):
     data = {}
     with pdf.open(stream=source, filetype="pdf") as doc:
         for key, field in list(mapping["fields"].items()):
+            if key == "valuation_fees":
+                if supplied(req.data, field["source"]) is ABSENT:
+                    del mapping["fields"][key]
+                    continue
+                if "label_rect" in field:
+                    fit_valuation_label(doc, field, mapping, data, manifest)
             value = (
                 terms_value(req.data, field) if standard else resolve(req.data, field)
             )

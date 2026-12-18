@@ -4,7 +4,6 @@ from datetime import datetime
 import re
 
 from adapters.salesforce_common import blank, invalid, scalar
-from models.kfs_schema import money_input
 
 
 DOCUMENT = "TWO_WHEELER_TOPUP_ANNEXURE"
@@ -42,6 +41,7 @@ SOURCES = {
     "insurance_frequency": "feesAndCharges.insuranceCharges",
     "hdfc_life_insurance": "feesAndCharges.hdfcLifeInsurance",
     "tata_aig_insurance": "feesAndCharges.tataAigGeneralInsurance",
+    "valuation_fees": "feesAndCharges.valuationFees",
     "additional_fee_label": None,
     "additional_fee_frequency": None,
     "additional_processing_fee": "feesAndCharges.anyOtherCharges",
@@ -77,16 +77,6 @@ def apply_sources(mapping):
 def normalize(body):
     """Adapt the new envelope without changing the submitted data or the shared maps."""
     data = dict(body)
-    applicant = scalar(body, "borrowerDetails.applicantName")
-    name = scalar(body, "borrowerDetails.name")
-    if name is not None:
-        if "applicantName" not in body["borrowerDetails"]:
-            data["borrowerDetails"] = {**body["borrowerDetails"], "applicantName": name}
-        elif applicant != name:
-            invalid(
-                "Conflicting values for borrowerDetails.applicantName and borrowerDetails.name."
-            )
-
     parts = []
     for key in ("manufacturer", "vehicleModel", "variant"):
         part = scalar(body, "assetDetails." + key)
@@ -120,15 +110,4 @@ def normalize(body):
                 invalid(f"Invalid date and time for {section}.{key}.")
             data[section] = {**body[section], key: stamp.isoformat()}
 
-    # Every valuation cell is preprinted as not applicable. Never issue a PDF
-    # that silently omits a charge or guesses which party receives it.
-    valuation = scalar(body, "feesAndCharges.valuationFees")
-    if valuation is not None:
-        try:
-            if money_input(valuation) != 0:
-                invalid(
-                    "feesAndCharges.valuationFees conflicts with the printed valuation row."
-                )
-        except ValueError:
-            invalid("feesAndCharges.valuationFees requires a numeric amount or null.")
     return data

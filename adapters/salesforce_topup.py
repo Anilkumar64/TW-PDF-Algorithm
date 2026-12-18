@@ -2,12 +2,11 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
 import re
 
 from adapters import topup_annexure
 from adapters.salesforce_common import blank, get, invalid, scalar
-from models.kfs_schema import calendar_date, money_input
+from models.kfs_schema import calendar_date, currency_input, money_input
 from services.errors import DocumentError, ErrorDetail
 from settings import MAX_DATA_KEYS
 
@@ -51,7 +50,7 @@ def identifier(value, path):
 
 
 def validate_issuance(req):
-    """Require the actual borrower and sanctioned amount on both public annexure routes."""
+    """Check borrower identity and validate a sanctioned amount only when supplied."""
     name_path = (
         "borrowerDetails.name"
         if req.formType == TERMS_TYPE and not req.direct_fees
@@ -68,7 +67,9 @@ def validate_issuance(req):
         errors.append(ErrorDetail(f"{name_path} requires a borrower name.", "REQUIRED_FIELD_MISSING", name_path))
     try:
         # Both maps print this exact field. A requested amount is a different disclosure.
-        money_input(get(req.data, amount_path))
+        amount = get(req.data, amount_path)
+        if amount is not None:
+            currency_input(amount)
     except ValueError:
         errors.append(ErrorDetail(f"{amount_path} requires a numeric amount.", "INVALID_FINANCIAL_DATA", amount_path))
     if errors:
@@ -140,6 +141,14 @@ def annexure(body, query_languages, trace_id, supported, kind):
                 raise DocumentError(
                     "REQUEST_TOO_LARGE", "Field exceeds size limit.", 413
                 )
+    # Use the document's configured name for the agreement and its footer.
+    # The other spelling is a fallback, never a competing display value.
+    primary, alternate = "applicantName", "name"
+    if kind == TERMS_TYPE and not direct:
+        primary, alternate = alternate, primary
+    borrower = get(body, "borrowerDetails")
+    if blank(scalar(borrower, primary)) and not blank(name := scalar(borrower, alternate)):
+        body = {**body, "borrowerDetails": {**borrower, primary: name}}
     if direct:
         body = topup_annexure.normalize(body)
     record = meta.get("loanApplicationId") or scalar(
@@ -170,22 +179,11 @@ def resolve(body, field, *, standard=False):
         return None
     kind = field["format"]
     value = lookup(body, source)
-    alternate = lookup(body, field.get("alias"))
     try:
-        if value is not None and alternate is not None:
-            equal = (
-                money_input(value) == money_input(alternate)
-                if kind in ("currency", "rate")
-                else value == alternate
-            )
-            if not equal:
-                invalid("Conflicting values for " + source)
         if value is None:
-            value = (
-                alternate
-                if alternate is not None
-                else lookup(body, field.get("fallback"))
-            )
+            value = lookup(body, field.get("alias"))
+        if value is None:
+            value = lookup(body, field.get("fallback"))
         if not standard and source.startswith("feeAndCharges.additionalProcessingFee."):
             amount = lookup(
                 body, "feeAndCharges.additionalProcessingFee.amountExcludingGST"
@@ -235,7 +233,7 @@ def resolve(body, field, *, standard=False):
         if kind == "rate":
             return money_input(value)
         if kind == "currency" or (kind == "disclosure" and not isinstance(value, str)):
-            return money_input(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            return currency_input(value)
         if kind == "city_tick" and isinstance(value, str):
             return value.title()
         if type(value) not in (int, str):

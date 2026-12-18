@@ -152,15 +152,33 @@ The first area precedes Part A and the second precedes Part B. Both target the b
 
 **Send an explicit JSON boolean for new application requests.** With `true`, supply the co-applicant details and name under `coApplicant.applicant`. With `false`, the service ignores the co-applicant section. If the flag is absent, the router checks the mapped co-applicant values. This is why the joint example works without a flag. A top-level `hasCoApplicant`, `null` or the string `"false"` is invalid in a Salesforce application.
 
+### How Salesforce amounts reach the PDFs
+
+For KFS, standard T&C and Top-Up, currency is rounded to the nearest paise, with half-paise ties rounded away from zero. For example, `790.677966101694915254237288135593` prints as `790.68` and `-1.005` prints as `-1.01`. Percentage rates retain their separate precision rules. Repayment amounts and totals come from the request.
+
+When two values target the same cell, the primary field wins even when it is zero. JSON key order does not matter. These are the primary and fallback keys in the Salesforce KFS and older nested agreement formats.
+
+| Document and cell | Primary field | Fallback |
+|---|---|---|
+| KFS sanctioned amount | `loanDetails.loanAmount` | `applicationDetails.approvedLoanAmount` |
+| KFS APR | `loanDetails.annualPercentageRate` | `aprCalculation.annualPercentageRate` |
+| KFS broken-period interest | `loanDetails.brokenPeriodInterest` | `feeAndCharges.bpiCharges` |
+| KFS net disbursement | `loanDetails.netDisbursementAmount` | `feeAndCharges.netDisbursementAmount` |
+| Nested agreements, APR | `aprCalculation.annualPercentageRate` | `aprCalculation.calculatedAPR` |
+| Nested agreements, broken-period interest | `feeAndCharges.bpiCharges` | `loanDetails.brokenPeriodInterest` |
+| Nested agreements, Webtop ID | `metadata.webtopId` | `applicationDetails.webtopId` |
+
+Standard T&C uses the fallback when the primary key is omitted. Explicit nulls keep the standard agreement's `NA` behavior. KFS and Top-Up also allow the fallback when the primary amount is null. KFS prints only the GST supplied in `feeAndCharges.feeChargesGST`. Missing or null GST prints `NA`, and zero prints `0.00`.
+
 ### Send a standard T&C annexure
 
-For the same [direct-fee payload](adapters/topup_annexure.py), change only `metadata.documentType`. Use `two_wheller_annexure` for the standard `TW-Terms&Conditions` templates and `TWO_WHEELER_TOPUP_ANNEXURE` for the Top-Up templates. The standard route also accepts `TWO_WHEELER_ANNEXURE` and `TWO_WHELLER_ANNEXURE`. Keep `borrowerDetails.applicantName`, `loanDetails.sanctionedLoanAmount` and `metadata.preferredLanguage` in both requests. The standard agreement preserves its rules for omitted fields, explicit nulls and optional signatures.
+For the same [direct-fee payload](adapters/topup_annexure.py), change only `metadata.documentType`. Use `two_wheller_annexure` for the standard `TW-Terms&Conditions` templates and `TWO_WHEELER_TOPUP_ANNEXURE` for the Top-Up templates. The standard route also accepts `TWO_WHEELER_ANNEXURE` and `TWO_WHELLER_ANNEXURE`. Both requests use `metadata.preferredLanguage`, `borrowerDetails.applicantName` and the optional `loanDetails.sanctionedLoanAmount`. The standard agreement preserves its rules for omitted fields, explicit nulls and optional signatures.
 
 #### Standard T&C with nested fees
 
 POST the [standard request](tests/fixtures/terms.json) to `/generate-pdf` or `/generate-pdf-base64` with `X-API-Key` and `Content-Type: application/json`. Use the double underscore in `TWO_WHEELER_LOAN__ANNEXURE`. Set `metadata.PreferredLanguage` to one of the ten regional languages and `metadata.currency` to `INR`. Check `documentTypes.TW_TERMS.availability` on `/ready`.
 
-**Minimum for the nested fee formats.** Standard T&C requires `borrowerDetails.name`. Top-Up requires `borrowerDetails.applicantName`. Both require `loanDetails.loanAmount`. An absent or placeholder name, or a missing or invalid amount, returns HTTP 422 with field details. Zero and signed amounts remain supported. The offline template preview can still use empty samples. Document owners must approve the full required-field list before release.
+**Borrower and loan amount.** Standard T&C with nested fees prefers `borrowerDetails.name`. Top-Up with nested fees prefers `borrowerDetails.applicantName`. Both accept the other spelling if the primary name is absent or blank. A borrower name is required. In the nested formats the sanctioned amount is `loanDetails.loanAmount`. An explicit null prints `NA`. If the amount is omitted, standard T&C leaves the cell unchanged and Top-Up prints `NA`. Neither substitutes the requested loan amount. Invalid numeric input still returns HTTP 422.
 
 For each optional mapped leaf, an explicit JSON null prints `NA`. Omitted fields retain the template, including existing placeholders, unless an alternate source is provided. An absent or null parent has no supplied child fields. Set individual child values to null to print `NA`. Loan tenure supplies the monthly EPI count. Use the net-of-GST fee fields. Arbitration and jurisdiction are independent city choices. Eight cells have no source and keep the original template.
 
@@ -179,11 +197,11 @@ POST to `/generate-pdf` or `/generate-pdf-base64` without a language query param
 
 #### Direct fees — `TWO_WHEELER_TOPUP_ANNEXURE`
 
-Use `metadata.preferredLanguage`, `borrowerDetails.applicantName` and `loanDetails.sanctionedLoanAmount`. If the name key is absent, the adapter accepts `borrowerDetails.name`. Conflicting names return HTTP 422. The currency defaults to INR when omitted. The [direct-fee adapter](adapters/topup_annexure.py) shares the source paths across the ten regional layouts for each agreement.
+Use `metadata.preferredLanguage`. Both direct agreements prefer `borrowerDetails.applicantName` and fall back to `borrowerDetails.name` when absent or blank. The optional `loanDetails.sanctionedLoanAmount` follows the same missing and null rules as the nested formats. The currency defaults to INR when omitted. The [direct-fee adapter](adapters/topup_annexure.py) shares the source paths across the ten regional layouts for each agreement.
 
 - Supply `executionDetails`, `borrowerDetails.address`, `coBorrowerDetails` and `assetDetails`. Empty co-borrower cells print `NA`. The vehicle cell combines manufacturer, model and variant.
 - The proposal cell prints `loanDetails.loanProposalAccountNumber`. Supply `loanTerm`, `numberOfEPIs`, `epiAmount` and `annualInterestRate` separately. For example, `26.00 % p.a` prints as `26.00` in the annual percentage cell. APR comes from `aprDetails.annualPercentageRate`.
-- `feesAndCharges` contains amounts for display in INR. The service formats amounts to two decimals without calculating GST or summing premiums. `anyOtherCharges` uses the lender amount in row 8(iv). The valuation row is preprinted as inapplicable. A nonzero `valuationFees` returns HTTP 422 to avoid omitting a charge.
+- `feesAndCharges` contains amounts for display in INR. The service formats amounts to two decimals without calculating GST or summing premiums. `anyOtherCharges` uses the lender amount in row 8(iv). Both direct agreements print `feesAndCharges.valuationFees` beside the caption in row 8(iii). The lender and third-party columns retain the template text because the payload does not identify a recipient. An omitted valuation leaves the row unchanged. An explicit null prints `NA` beside the caption.
 - `eSignDetails.ipAddress` and `dateTimeStamp` populate the body. Only `customerConsent.customerName`, `consentDate` and `customerIP` populate the repeated consent footer. Times in `DD-MM-YYYY HH:MM:SS` are interpreted as IST. ISO timestamps with offsets are converted to IST.
 
 #### Nested fees — `TWO_WHEELER_TOPUP_LOAN_Annexure`
@@ -205,7 +223,7 @@ print(result["coordinates"])
 PY
 ```
 
-Check `documentTypes.TW_TOP_UP.availability` on `/ready`. Top-Up uses 44 body placements including the two city marks. Missing optional body values print as `NA`. Execution place, vehicle registration and post-disbursal charges have no source in the supplied contract. The optional `feeAndCharges.otherCharges` and `otherPenalCharges` fields supply the two additional disclosure rows. Confirm these extensions and the additional processing fee placement with the document owner before release. The lender fee uses `additionalProcessingFee.amountExcludingGST`. A nonzero gross amount alone cannot supply this cell.
+Check `documentTypes.TW_TOP_UP.availability` on `/ready`. This nested format uses 44 body placements including the two city marks. The direct format adds the valuation field. Missing optional body values print as `NA`. Execution place, vehicle registration and post-disbursal charges have no source in the supplied contract. The optional `feeAndCharges.otherCharges` and `otherPenalCharges` fields supply the two additional disclosure rows. Confirm these extensions and the additional processing fee placement with the document owner before release. The lender fee uses `additionalProcessingFee.amountExcludingGST`. A nonzero gross amount alone cannot supply this cell.
 
 The `consent_footer` mapping repeats on every Top-Up page. It uses `customerAcceptance.customerName`, falling back to `borrowerDetails.applicantName` when the customer name key is omitted. The IP comes from `customerAcceptance.ipAddress`. A valid `customerAcceptance.consentDateTimeIST` adds “Available From Customer” and prints the time in IST as `DD-MM-YYYY HH:MM:SS`. An e-sign timestamp alone only fills the separate body timestamp. Omitted footer values stay blank when no fallback exists. Explicit nulls print as `NA`.
 
@@ -266,7 +284,7 @@ flowchart TD
 
 1. **Wrong value or missing data** — Compare the fixture with the adapter and model. For example, `applicant.identityDetails.panAvailable = false` suppresses a supplied PAN. A missing field may print `NA`, stay blank or cause rejection according to the field's null policy.
 2. **Correct value, wrong position** — Find the exact edition under [templates/](templates/) and its matching layout under [config/](config/). Inspect the field source, page, rectangle, alignment and font limits. Check the other application variant separately.
-3. **Wrong schedule or disclosure** — Trace `repaymentSchedule.installments` through the KFS adapter, [shared product settings](core/kfs_product.py) and table generator. Preserve supplied financial values and row order. Conflicting aliases and disclosures incompatible with the printed document can be rejected. The renderer does not underwrite the loan.
+3. **Wrong schedule or disclosure** — Trace `repaymentSchedule.installments` through the KFS adapter, [shared product settings](core/kfs_product.py) and table generator. Preserve supplied financial values and row order. Check the [source priorities](#how-salesforce-amounts-reach-the-pdfs). Conflicting KFS Webtop identifiers and disclosures incompatible with the printed product terms can still be rejected. The renderer does not underwrite the loan.
 4. **Changed master or mapping** — Validate the pair and review the rendered result. A changed master needs a matching `template_sha256` in its map. An approval receipt binds both hashes to a reviewer and a timezone-aware expiry. Obtain fresh review when either file changes.
 5. **Verify** — Run the relevant tests below, generate a PDF for the affected edition, compare it with the input and inspect the page visually. Automated checks cannot establish the correctness of regional wording.
 

@@ -1,18 +1,15 @@
 """Validation of Salesforce disclosures and ordered repayment rows."""
 
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from models.schemas import RegionalLanguage
 
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]{1,100}$")]
-Amount = Annotated[
-    Decimal, Field(max_digits=18, decimal_places=2, allow_inf_nan=False)
-]
 Rate = Annotated[
     Decimal, Field(max_digits=18, decimal_places=10, allow_inf_nan=False)
 ]
@@ -43,6 +40,24 @@ def money_input(value):
     return amount
 
 
+def currency_input(value):
+    """Round finite rupee amounts to paise before enforcing the printed amount limit."""
+    amount = money_input(value)
+    if amount.adjusted() > 15:
+        raise ValueError("invalid decimal magnitude")
+    rounded = amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if rounded.adjusted() > 15:
+        raise ValueError("invalid decimal magnitude")
+    return rounded
+
+
+Amount = Annotated[
+    Decimal,
+    Field(max_digits=18, decimal_places=2, allow_inf_nan=False),
+    BeforeValidator(currency_input),
+]
+
+
 class RepaymentRow(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     installment_no: int = Field(strict=True, ge=1)
@@ -51,14 +66,6 @@ class RepaymentRow(BaseModel):
     principal: Amount
     interest: Amount
     total: Amount
-
-    @field_validator(
-        "principal", "interest", "total", "outstanding_principal", mode="before"
-    )
-    @classmethod
-    def monetary_value(cls, value):
-        """Validate supplied instalment amounts while preserving pending cells."""
-        return None if value is None else money_input(value)
 
     @field_validator("date")
     @classmethod
@@ -132,7 +139,7 @@ class KfsData(BaseModel):
             if not isinstance(value, str):
                 raise ValueError("invalid date")
             calendar_date(value)
-        else:
+        elif info.field_name in ("interest_rate", "annual_percentage_rate"):
             return money_input(value)
         return value
 

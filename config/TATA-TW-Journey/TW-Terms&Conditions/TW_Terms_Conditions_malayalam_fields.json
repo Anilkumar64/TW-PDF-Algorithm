@@ -570,6 +570,29 @@
       "format": "frequency",
       "when_present": "One Time"
     },
+    "valuation_fees": {
+      "source": null,
+      "type": "textbox",
+      "page": 13,
+      "rect": [
+        174,
+        703,
+        209,
+        716
+      ],
+      "required": false,
+      "format": "currency",
+      "alignment": "right",
+      "label_rect": [
+        73.5,
+        702.5,
+        210,
+        716.5
+      ],
+      "label_lines": [
+        "വിലനിർണയിക്കുന്നതിനുള്ള ഫീസ്"
+      ]
+    },
     "additional_fee_label": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",

@@ -304,7 +304,7 @@ def test_terms_signature_frames(client, language, box_page, signature_page, page
 )
 @pytest.mark.parametrize("path", ["/generate-pdf", "/generate-pdf-base64"])
 def test_annexure_minimum(client, language, fixture, name, path):
-    """An agreement without its borrower or sanctioned amount must never be issued."""
+    """Require a borrower, and reject malformed amounts when supplied."""
     metadata = json.loads(
         Path(__file__).with_name("fixtures").joinpath(fixture + ".json").read_bytes()
     )["metadata"]
@@ -313,7 +313,7 @@ def test_annexure_minimum(client, language, fixture, name, path):
     response = client.post(path, json=body)
     fields = {item["field"] for item in response.json()["errorDetails"]}
     assert "x-signature-coordinates-base64" not in response.headers
-    assert fields == {"borrowerDetails." + name, "loanDetails.loanAmount"}
+    assert fields == {"borrowerDetails." + name}
     assert (
         response.status_code == 422 and response.json()["requestId"] == "issuance-test"
     )
@@ -323,7 +323,7 @@ def test_annexure_minimum(client, language, fixture, name, path):
         (" ", 1),
         ("NA", 1),
         (123, 1),
-        ("Asha", None),
+        ("Asha", "not-a-number"),
         ("Asha", ""),
         ("Asha", True),
     ]:
@@ -333,6 +333,81 @@ def test_annexure_minimum(client, language, fixture, name, path):
         response = client.post(path, json=body)
         assert response.status_code == 422
         assert {"pdfBase64", "base64Data", "coordinates"}.isdisjoint(response.json())
+
+
+@pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
+@pytest.mark.parametrize("kind,selector", [
+    ("TW_TERMS", "TWO_WHELLER_ANNEXURE"), ("TW_TOP_UP", "TWO_WHEELER_TOPUP_ANNEXURE"),
+])
+@pytest.mark.parametrize("path", ["/generate-pdf", "/generate-pdf-base64"])
+def test_direct_valuation_and_borrower(client, language, kind, selector, path):
+    """Keep the valuation in the label cell and preserve the preprinted payee columns."""
+    body = {
+        "metadata": {"documentType": selector, "preferredLanguage": language},
+        "borrowerDetails": {"applicantName": "Asha Rao", "name": "Ignored Alias"},
+        "loanDetails": {"sanctionedLoanAmount": None},
+        "feesAndCharges": {"valuationFees": "12345.675"},
+    }
+    template, config, _ = TemplateManager().paths(kind, language)
+    fields = json.loads(config.read_bytes())["fields"]
+    fee = fields["valuation_fees"]
+    with open_agreement(client.post(path, json=body)) as doc, pdf.open(template) as original:
+        assert cell(doc, fields["borrower_name"]) == "Asha Rao"
+        assert cell(doc, fields["sanctioned_loan_amount"]) == "NA"
+        assert cell(doc, fee) == "12,345.68"
+        page = fee["page"] - 1
+        x0, y0, x1, y1 = fee["rect"]
+        right = pdf.Rect(x1 + 1, y0, doc[page].rect.width, y1)
+        assert doc[page].get_pixmap(clip=right).digest == original[page].get_pixmap(clip=right).digest
+        if "label_lines" in fee:
+            assert all(line in doc[page].get_text() for line in fee["label_lines"])
+
+
+@pytest.mark.parametrize("kind,selector", [
+    ("TW_TERMS", "TWO_WHELLER_ANNEXURE"), ("TW_TOP_UP", "TWO_WHEELER_TOPUP_ANNEXURE"),
+])
+def test_optional_direct_charges(client, kind, selector):
+    """A missing sanction is allowed. Each valuation is independent of preceding requests."""
+    body = {
+        "metadata": {"documentType": selector, "preferredLanguage": "hindi"},
+        "borrowerDetails": {"name": "Rao"},
+        "feesAndCharges": {},
+    }
+    fields = json.loads(TemplateManager().paths(kind, "hindi")[1].read_bytes())["fields"]
+    for fees, expected in [
+        ({"valuationFees": -120.125}, "-120.13"),
+        ({"valuationFees": 0}, "0.00"),
+        ({"valuationFees": None}, "NA"),
+        ({}, ""),
+    ]:
+        body["feesAndCharges"] = fees
+        with open_agreement(client.post("/generate-pdf", json=body)) as doc:
+            assert cell(doc, fields["borrower_name"]) == "Rao"
+            assert cell(doc, fields["valuation_fees"]) == expected
+            assert cell(doc, fields["sanctioned_loan_amount"]) == ("" if kind == "TW_TERMS" else "NA")
+    body["feesAndCharges"] = {"valuationFees": True}
+    assert client.post("/generate-pdf", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("kind,fixture", [
+    ("TW_TERMS", "terms"), ("TW_TOP_UP", "topup-english-charges"),
+])
+@pytest.mark.parametrize("path", ["/generate-pdf", "/generate-pdf-base64"])
+def test_legacy_annexure_aliases_and_missing_sanction(client, kind, fixture, path):
+    """No requested amount substitution or recalculation when the sanction is absent."""
+    body = json.loads(Path(__file__).with_name("fixtures").joinpath(fixture + ".json").read_bytes())
+    body["metadata"].update(PreferredLanguage="hindi", webtopId="PRIMARY")
+    body["applicationDetails"].update(webtopId="SECONDARY", requiredLoanAmount=777)
+    body["loanDetails"].pop("loanAmount")
+    body["loanDetails"]["brokenPeriodInterest"] = 66
+    body["feeAndCharges"]["bpiCharges"] = 0
+    body["aprCalculation"].update(annualPercentageRate=22.125, calculatedAPR=25)
+    fields = json.loads(TemplateManager().paths(kind, "hindi")[1].read_bytes())["fields"]
+    with open_agreement(client.post(path, json=body)) as doc:
+        assert cell(doc, fields["webtop_no"]) == "PRIMARY"
+        assert cell(doc, fields["broken_period_interest"]) == "0.00"
+        assert cell(doc, fields["annual_percentage_rate"]) == "22.125"
+        assert cell(doc, fields["sanctioned_loan_amount"]) == ("" if kind == "TW_TERMS" else "NA")
 
 
 @pytest.mark.parametrize("kind", ["TW_TERMS", "TW_TOP_UP"])

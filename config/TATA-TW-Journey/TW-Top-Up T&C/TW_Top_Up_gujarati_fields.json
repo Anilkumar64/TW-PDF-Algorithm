@@ -559,6 +559,20 @@
       "format": "frequency",
       "when_present": "One Time"
     },
+    "valuation_fees": {
+      "source": null,
+      "type": "textbox",
+      "page": 11,
+      "rect": [
+        130,
+        725.5,
+        210,
+        751
+      ],
+      "required": false,
+      "format": "currency",
+      "alignment": "right"
+    },
     "additional_fee_label": {
       "source": "feeAndCharges.additionalProcessingFee.displayLabel",
       "type": "textbox",

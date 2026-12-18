@@ -91,7 +91,8 @@ def validate_mapping(mapping, document, kind, language):
             mapping["document_type"] == ANNEXURES[kind]
             and mapping["language"] == language
             and mapping["page_count"] == len(document)
-            and len(mapping["fields"]) == (55 if kind == TERMS_TYPE else 44),
+            and "valuation_fees" in mapping["fields"]
+            and len(mapping["fields"]) == (56 if kind == TERMS_TYPE else 45),
             "Annexure document or field count mismatch",
         )
         if kind == TERMS_TYPE:
@@ -172,6 +173,15 @@ def validate_mapping(mapping, document, kind, language):
                             [x - 4, y - 4, x + 4, y + 4],
                             document[spec["page"] - 1].rect,
                         )
+                if "label_rect" in spec:
+                    require(key == "valuation_fees", "Unexpected label layout")
+                    page = document[spec["page"] - 1]
+                    label = rectangle(spec["label_rect"], page.rect)
+                    require(
+                        label.x0 < spec["rect"][0] < label.x1
+                        and page.get_textbox(label).split() == " ".join(spec["label_lines"]).split(),
+                        "Unexpected valuation label",
+                    )
                 if "placeholder_rect" in spec:
                     require(
                         (

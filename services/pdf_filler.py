@@ -6,14 +6,12 @@ from services import application_script
 from services.application_layout import MARK_FONT, prepare_application, render_photos
 from decimal import Decimal
 from pathlib import Path
-from pydantic import TypeAdapter, ValidationError
-from models.kfs_schema import Amount, money_input
+from models.kfs_schema import currency_input
 
 import pymupdf as fitz
 from services.errors import DocumentError, field_overflow
 from services.pdf_validator import Entry, Manifest, photo_digest, validate_output
 
-CURRENCY = TypeAdapter(Amount)
 
 def display(value, financial=False):
     """Format booleans and decimals for display while preserving financial text spacing."""
@@ -52,8 +50,8 @@ def populate(doc, mapping, data, manifest, financial=False):
             text = display(value, financial)
             if financial and spec.get("format") == "currency":
                 try:
-                    amount = CURRENCY.validate_python(money_input(value))
-                except (ValueError, ValidationError):
+                    amount = currency_input(value)
+                except ValueError:
                     raise DocumentError(
                         "INVALID_FINANCIAL_DATA", f"Invalid currency in {key}."
                     ) from None

@@ -1,10 +1,7 @@
 import re
 from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal
 
-from pydantic import TypeAdapter, ValidationError
-
-from models.kfs_schema import Amount, money_input
+from models.kfs_schema import currency_input, money_input
 from services.errors import DocumentError
 from settings import MAX_KFS_ROWS
 
@@ -65,15 +62,13 @@ FEE_ITEMS = (
     "aigInsurance",
     "cppInsurance",
 )
-PAISE = Decimal("0.01")
-CURRENCY = TypeAdapter(Amount)
 
 
 def fee_amount(value):
     """Apply the currency field constraints to a parsed fee."""
     try:
-        return CURRENCY.validate_python(amount(value))
-    except ValidationError:
+        return currency_input(value)
+    except ValueError:
         raise DocumentError(
             "INVALID_FINANCIAL_DATA", "Invalid Salesforce amount."
         ) from None
@@ -96,38 +91,14 @@ def additional_fee_disclosures(body, data):
         return
     if net is None:
         invalid("Supply the tax-exclusive additional processing fee.")
-    # The Salesforce net can have more precision than the printed currency cell.
-    raw_net = amount(net)
-    if raw_net.adjusted() > 15:
-        invalid("Additional processing fee exceeds display precision.")
-    printed_net = fee_amount(raw_net.quantize(PAISE, rounding=ROUND_HALF_UP))
-    data["other_charges"] = printed_net
+    # Only feeAndCharges.feeChargesGST supplies the GST cell. A net amount
+    # is independently printable even when no gross amount or tax is supplied.
+    data["other_charges"] = fee_amount(net)
     data["additional_processing_fee_label"] = PRODUCT.additional_processing_fee_label
     if (rate := scalar(fees, "gstRate")) is not None:
         amount(rate)
-    supplied_tax = data.get("total_gst")
     if gross is not None:
-        gross = fee_amount(gross)
-    if not raw_net and not gross:
-        return
-
-    # A supplied total, including zero, is authoritative. Only derive a missing
-    # display value when all contributing amounts are available.
-    if gross is None and supplied_tax is None:
-        invalid("Supply total GST or the gross additional processing fee.")
-    tax = gross - printed_net if supplied_tax is None else None
-    for item in FEE_ITEMS:
-        item_net = scalar(fees, item + ".amountExcludingGST")
-        item_gross = scalar(fees, item + ".grossAmount")
-        if item_gross is None:
-            if tax is not None and item_net is not None and amount(item_net) != 0:
-                invalid("Supply total GST or gross and net itemized fees.")
-            continue
-        gross_amount = fee_amount(item_gross)
-        if tax is not None:
-            tax += gross_amount - fee_amount(item_net)
-    if tax is not None:
-        data["total_gst"] = tax
+        amount(gross)
 
 
 def malayalam_address(text, address):
@@ -267,6 +238,8 @@ def kfs(body, trace_id, language):
             data["webtop_no"] = alternate_id
         elif type(primary_id) is not type(alternate_id) or primary_id != alternate_id:
             invalid("Conflicting Salesforce Webtop identifiers.")
+    # Salesforce owns the figures. Each configured loan disclosure takes
+    # precedence over its older alias, including when the loan value is zero.
     for key, path in (
         ("sanctioned_loan_amount", "applicationDetails.approvedLoanAmount"),
         ("annual_percentage_rate", "aprCalculation.annualPercentageRate"),
@@ -275,12 +248,6 @@ def kfs(body, trace_id, language):
     ):
         if key not in data and (value := scalar(body, path)) is not None:
             data[key] = value
-        elif (
-            key in data
-            and (value := scalar(body, path)) is not None
-        ):
-            if amount(value) != amount(data[key]):
-                invalid("Conflicting Salesforce amounts for the same KFS disclosure.")
     months = scalar(body, "loanDetails.loanTenureMonths")
     if months is not None:
         if type(months) is not int:

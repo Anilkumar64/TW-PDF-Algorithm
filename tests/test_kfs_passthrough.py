@@ -173,6 +173,42 @@ def test_pair(client, language, kind, count):
     assert results[0] == results[1]
 
 
+@pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
+@pytest.mark.parametrize("route", ROUTES)
+def test_salesforce_loan_and_fee_cells(client, language, route):
+    """Reproduce the conflicting sanction and high-precision net fees on both routes."""
+    body = payload("kfs", language)
+    body["loanDetails"].update(loanAmount=79000, annualPercentageRate=23.37,
+                               netDisbursementAmount=77817, brokenPeriodInterest=0)
+    body["applicationDetails"]["approvedLoanAmount"] = 79068
+    body["aprCalculation"]["annualPercentageRate"] = 31
+    fees = body["feeAndCharges"]
+    fees.update(feeChargesGST="1.235", bpiCharges=758, netDisbursementAmount=90000)
+    fees["processingFee"]["amountExcludingGST"] = "790.677966101694915254237288135593"
+    fees["documentCharges"]["amountExcludingGST"] = "211.864406779661016949152542372881"
+    data = read_result(client.post(route, params={"language": language}, json=body), route)
+    fields = json.loads(TemplateManager().paths("TW_KFS", language)[1].read_bytes())["fields"]
+    with pymupdf.open(stream=data) as doc:
+        for key, expected in {
+            "sanctioned_loan_amount": "79,000.00",
+            "annual_percentage_rate": "23.37",
+            "broken_period_interest": "0.00",
+            "processing_fee": "790.68",
+            "documentation_charges": "211.86",
+            "total_gst": "1.24",
+            "net_disbursed_amount": "77,817.00",
+        }.items():
+            f = fields[key]
+            rect = f["rect"] if "rect" in f else (
+                f["x"], f["y"] - 10, f["x"] + f["max_width"], f["y"] + 4
+            )
+            # Clipping individual glyphs also picks up Telugu vowel marks from
+            # the next row. Check that the entire printed amount fits its cell.
+            box = pymupdf.Rect(rect)
+            words = doc[f["page"] - 1].get_text("words")
+            assert [w[4] for w in words if box.contains(pymupdf.Rect(w[:4]))] == [expected], key
+
+
 @pytest.mark.parametrize("route", ROUTES)
 @pytest.mark.parametrize(
     "path,value",
@@ -187,9 +223,8 @@ def test_pair(client, language, kind, count):
         ("loanDetails.repaymentFrequency", "Weekly"),
         ("loanDetails.repaymentDueDay", 22),
         ("aprCalculation.additionalAnnualPercentageRate", 0.1),
-        ("applicationDetails.approvedLoanAmount", 222),
         ("feeAndCharges.gstRate", "NaN"),
-        ("feeAndCharges.feeChargesGST", "1.234"),
+        ("feeAndCharges.feeChargesGST", "invalid"),
         ("feeAndCharges.additionalProcessingFee", {"grossAmount": 10}),
         ("repaymentSchedule.installments", []),
         ("metadata.currency", "USD"),
@@ -244,28 +279,26 @@ def test_flat_and_isolation(client, route):
             assert "17/02/2026" in text and "19.01" in text
 
 
-def test_fee_inputs():
-    """Verify how fee inputs map to printable disclosures."""
-    from adapters.salesforce_kfs import additional_fee_disclosures
-    from services.errors import DocumentError
-
-    fees = {
-        "additionalProcessingFee": {"grossAmount": -1, "amountExcludingGST": "0.004"},
-        "processingFee": {"grossAmount": -3, "amountExcludingGST": 10},
-    }
-    data = {}
-    additional_fee_disclosures({"feeAndCharges": fees}, data)
-    assert data["other_charges"] == 0 and data["total_gst"] == -14
-    del fees["processingFee"]["grossAmount"]
-    with pytest.raises(DocumentError):
-        additional_fee_disclosures({"feeAndCharges": fees}, {})
-    data = {"total_gst": 0}
-    additional_fee_disclosures({"feeAndCharges": fees}, data)
-    assert data["total_gst"] == 0
-    fees["additionalProcessingFee"] = {"grossAmount": 0, "amountExcludingGST": 0}
-    data = {}
-    additional_fee_disclosures({"feeAndCharges": fees}, data)
-    assert data["other_charges"] == 0 and "total_gst" not in data
+@pytest.mark.parametrize("gst", [None, "omitted", 0, -12.5])
+def test_salesforce_gst_only(client, gst):
+    """Never derive GST from a supplied gross and net pair, whether complete or partial."""
+    body = payload("kfs", "marathi")
+    fees = body["feeAndCharges"]
+    fees["additionalProcessingFee"] = {"amountExcludingGST": "423.728813559322"}
+    if gst == "omitted":
+        del fees["feeChargesGST"]
+    else:
+        fees["feeChargesGST"] = gst
+        fees["additionalProcessingFee"]["grossAmount"] = 500
+    data = read_result(client.post(ROUTES[0], params={"language": "marathi"}, json=body), ROUTES[0])
+    fields = json.loads(TemplateManager().paths("TW_KFS", "marathi")[1].read_bytes())["fields"]
+    with pymupdf.open(stream=data) as doc:
+        f = fields["total_gst"]
+        rect = (f["x"], f["y"] - 10, f["x"] + f["max_width"], f["y"] + 4)
+        expected = "NA" if gst in (None, "omitted") else f"{gst:.2f}"
+        assert doc[f["page"] - 1].get_text(clip=rect).strip() == expected
+        f = fields["other_charges"]
+        assert doc[f["page"] - 1].get_text(clip=f["rect"]).strip() == "423.73"
 
 
 @pytest.mark.parametrize("fault", ["font", "corrupt", "mapping", "size"])
