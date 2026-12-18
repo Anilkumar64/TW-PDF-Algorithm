@@ -1,0 +1,24 @@
+# Match the Python 3.12 Linux x86_64 runtime pinned in scripts/lambda_image.py.
+FROM public.ecr.aws/lambda/python:3.12@sha256:f79051a4f78251e1954c4687bf8baa8314fae6e258077c2cd3c8afc1bba09fe9
+
+ENV APP_ENV=production PYTHONDONTWRITEBYTECODE=1
+WORKDIR ${LAMBDA_TASK_ROOT}
+
+# Mount only the release pair during the build so the ZIP never occupies an image layer.
+RUN --mount=type=bind,source=dist,target=/release python3.12 -I - <<'PY'
+from hashlib import file_digest
+from pathlib import Path
+from zipfile import ZipFile
+
+archive = Path("/release/TW-PDF-Lambda-py312-x86_64.zip")
+with archive.open("rb") as stream:
+    digest = file_digest(stream, "sha256").hexdigest()
+if archive.with_suffix(".zip.sha256").read_text().split() != [digest, archive.name]:
+    raise SystemExit("Lambda ZIP checksum mismatch")
+with ZipFile(archive) as bundle:
+    bundle.getinfo("lambda_handler.py")
+    bundle.extractall()
+PY
+
+USER 10001:10001
+CMD ["lambda_handler.handler"]

@@ -1,0 +1,5 @@
+**
+!dist/
+dist/**
+!dist/TW-PDF-Lambda-py312-x86_64.zip
+!dist/TW-PDF-Lambda-py312-x86_64.zip.sha256
