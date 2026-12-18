@@ -1,0 +1,150 @@
+{
+  "info": {
+    "name": "TW PDFs – Render testing",
+    "description": "Synthetic Hindi samples for the Render test service. Set the local PDF_API_KEY collection variable to your API key. Auditing is disabled, so use synthetic data only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "PDF_API_KEY",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "https://python-server-saleforce.onrender.com/health",
+        "header": []
+      }
+    },
+    {
+      "name": "Readiness and audit status",
+      "request": {
+        "method": "GET",
+        "url": "https://python-server-saleforce.onrender.com/ready",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{PDF_API_KEY}}",
+            "type": "text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "KFS",
+      "request": {
+        "method": "POST",
+        "url": "https://python-server-saleforce.onrender.com/generate-pdf?language=hindi",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{PDF_API_KEY}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"metadata\": {\n    \"sourceSystem\": \"SFDC\",\n    \"documentType\": \"TWO_WHEELER_LOAN_KFS\",\n    \"documentName\": \"Key Facts Statement\",\n    \"loanApplicationId\": \"TEST-KFS-1\",\n    \"applicantId\": \"TEST-BOR-31\",\n    \"webtopId\": \"TEST-WEB-735\",\n    \"generatedDate\": \"2026-11-30\",\n    \"currency\": \"INR\"\n  },\n  \"applicationDetails\": {\n    \"opportunityId\": \"TEST-KFS-1\",\n    \"applicationName\": \"Sample TW\",\n    \"webtopId\": \"TEST-WEB-735\",\n    \"schemeName\": \"Test Plan\",\n    \"recordTypeDeveloperName\": \"Two_Wheeler\",\n    \"isTwoWheelerTopUp\": false,\n    \"createdDate\": \"2026-11-30\",\n    \"initialRequestedLoanAmount\": 1000,\n    \"requiredLoanAmount\": 1000,\n    \"approvedLoanAmount\": 1000,\n    \"requiredLoanTenureMonths\": 1,\n    \"emiAmount\": 1010,\n    \"requiredLoanInterestRate\": 12,\n    \"emiStartDate\": \"2026-12-04\",\n    \"interestStartDate\": \"2026-11-30\",\n    \"mandateStartDate\": \"2026-12-04\",\n    \"mandateEndDate\": \"2026-12-04\",\n    \"totalDownPayment\": 2500,\n    \"dealerId\": \"TEST-DEALER\",\n    \"dealerName\": \"Example Motors\",\n    \"dealerCode\": \"TEST-D04\"\n  },\n  \"borrowerDetails\": {\n    \"applicantId\": \"TEST-BOR-31\",\n    \"applicantName\": \"Ravi Rao\",\n    \"accountId\": \"TEST-ACCOUNT\",\n    \"accountName\": \"Ravi Rao\",\n    \"accountRecordType\": \"Individual\",\n    \"role\": \"Applicant\",\n    \"mobileNumber\": \"0000003831\",\n    \"ipAddress\": \"192.0.2.1\",\n    \"residentialAddress\": {\n      \"addressId\": null,\n      \"fullAddress\": null,\n      \"addressLine1\": \"8 Sample Road\",\n      \"addressLine2\": null,\n      \"locality\": null,\n      \"landmark\": null,\n      \"city\": \"Pune\",\n      \"state\": null,\n      \"pincode\": \"411007\",\n      \"accommodationType\": null,\n      \"yearsInCurrentAddress\": null,\n      \"monthsInCurrentAddress\": null,\n      \"yearsInCurrentCity\": null,\n      \"monthsInCurrentCity\": null,\n      \"stdCode\": null,\n      \"landline\": null\n    }\n  },\n  \"customerAcceptance\": {\n    \"applicantId\": \"TEST-BOR-31\",\n    \"role\": \"Applicant\",\n    \"termsAndConditionsAccepted\": true,\n    \"otpConsentDateTime\": \"2026-11-30T10:00:00+05:30\",\n    \"otpCaptureDateTime\": \"2026-11-30T10:01:00+05:30\",\n    \"eSignDateTime\": \"2026-11-30T10:02:00+05:30\",\n    \"ipAddress\": \"192.0.2.1\",\n    \"mobileNumber\": \"0000003831\"\n  },\n  \"loanDetails\": {\n    \"loanAmount\": 1000,\n    \"loanTenureMonths\": 1,\n    \"interestRate\": 12,\n    \"emiAmount\": 1010,\n    \"interestRateType\": \"Fixed\",\n    \"repaymentType\": \"Rate Based\",\n    \"repaymentFrequency\": \"Monthly\",\n    \"repaymentDueDay\": 4,\n    \"repaymentMode\": \"NACH\",\n    \"disbursementDate\": \"2026-11-30\",\n    \"installmentStartDate\": \"2026-12-04\",\n    \"interestStartDate\": \"2026-11-30\",\n    \"netDisbursementAmount\": 1000,\n    \"totalInterest\": 10,\n    \"totalRepaymentAmount\": 1010,\n    \"brokenPeriodInterest\": 0,\n    \"annualPercentageRate\": 12\n  },\n  \"financedAssetDetails\": {\n    \"financedProductId\": \"TEST-TW\",\n    \"manufacturer\": \"Honda\",\n    \"vehicleModel\": \"Activa\",\n    \"registrationNumber\": \"TEST-831\",\n    \"assetCost\": 3500,\n    \"dealerSubvention\": 0,\n    \"dsaSubvention\": 0,\n    \"deliveryOrderGenerationDate\": \"2026-11-30\",\n    \"numberOfAdvanceEMIs\": 0,\n    \"advanceEMIAmount\": 0\n  },\n  \"feeAndCharges\": {\n    \"processingFee\": {\n      \"grossAmount\": 0,\n      \"amountExcludingGST\": 0\n    },\n    \"additionalProcessingFee\": {\n      \"grossAmount\": null,\n      \"amountExcludingGST\": null,\n      \"displayLabel\": null\n    },\n    \"documentCharges\": {\n      \"grossAmount\": 0,\n      \"amountExcludingGST\": 0\n    },\n    \"stampCharges\": {\n      \"amount\": null,\n      \"displayCondition\": null\n    },\n    \"cppInsurance\": {\n      \"grossAmount\": 0,\n      \"amountExcludingGST\": 0\n    },\n    \"hdfcInsurance\": {\n      \"grossAmount\": 0,\n      \"amountExcludingGST\": 0\n    },\n    \"aigInsurance\": {\n      \"grossAmount\": 0,\n      \"amountExcludingGST\": 0\n    },\n    \"totalInsuranceValue\": 0,\n    \"bpiCharges\": 0,\n    \"gstRate\": 18,\n    \"feeChargesPayable\": 0,\n    \"payableToTCL\": 0,\n    \"payableToThirdPartyToTCL\": 0,\n    \"feeChargesGST\": 0,\n    \"totalAmountPayable\": 1010,\n    \"netDisbursementAmount\": 1000\n  },\n  \"aprCalculation\": {\n    \"annualPercentageRate\": 12,\n    \"additionalAnnualPercentageRate\": null,\n    \"calculationSource\": \"RPS_API\"\n  },\n  \"repaymentSchedule\": {\n    \"scheduleVersion\": \"V1\",\n    \"scheduleSource\": \"TW_RPS_APRAPI\",\n    \"totalInstallments\": 1,\n    \"currency\": \"INR\",\n    \"columns\": [\n      \"installmentNumber\",\n      \"dueDate\",\n      \"openingPrincipal\",\n      \"principalAmount\",\n      \"interestAmount\",\n      \"installmentAmount\"\n    ],\n    \"installments\": [\n      {\n        \"installmentNumber\": 1,\n        \"dueDate\": \"2026-12-04\",\n        \"openingPrincipal\": 1000,\n        \"principalAmount\": 1000,\n        \"interestAmount\": 10,\n        \"installmentAmount\": 1010\n      }\n    ],\n    \"totalPrincipal\": 1000,\n    \"totalInterest\": 10,\n    \"totalRepayment\": 1010,\n    \"scheduleAsOfDate\": \"30/11/2026\",\n    \"scheduleNote\": \"The repayment schedule and its figures are as of the schedule generation date and may vary based on the applicable disbursement date.\"\n  },\n  \"contingentCharges\": [\n    {\n      \"chargeName\": \"Delayed payment penal charges\",\n      \"chargeDescription\": \"3% per month on the defaulted amount; annualized penal charge of 36%\"\n    },\n    {\n      \"chargeName\": \"Cheque or payment instrument dishonour\",\n      \"chargeDescription\": \"Rs. 600 per instrument per instance\"\n    },\n    {\n      \"chargeName\": \"Mandate rejection\",\n      \"chargeDescription\": \"Rs. 450, subject to the condition stated in the KFS\"\n    },\n    {\n      \"chargeName\": \"Foreclosure\",\n      \"chargeDescription\": \"5% of the principal outstanding at the time of foreclosure\"\n    }\n  ],\n  \"qualitativeInformation\": {\n    \"recoveryAgentClause\": null,\n    \"grievanceRedressalClause\": null,\n    \"nodalGrievanceOfficerName\": null,\n    \"nodalGrievanceOfficerPhone\": null,\n    \"nodalGrievanceOfficerEmail\": null,\n    \"loanTransferOrSecuritization\": null,\n    \"collaborativeLendingDetails\": null\n  },\n  \"conditionalInformation\": {\n    \"kfsCutOffDate\": null,\n    \"kfsCutOffDateV2\": null,\n    \"kfsCutOffDateV4\": null,\n    \"kfsCutOffDateV5\": null,\n    \"labelChange\": null,\n    \"isTwoWheelerTopUp\": null,\n    \"repaymentScheduleVersion\": null\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Digital application with co-applicant",
+      "request": {
+        "method": "POST",
+        "url": "https://python-server-saleforce.onrender.com/generate-pdf?language=hindi",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{PDF_API_KEY}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestMetadata\": {\n    \"requestId\": \"TW-APP-20261201-0001\",\n    \"requestTimestamp\": \"2026-12-01T10:35:00+05:30\",\n    \"sourceSystem\": \"SFDC\",\n    \"businessUnit\": \"TW\",\n    \"formType\": \"DIGITAL_APPLICATION_FORM\",\n    \"formVersion\": \"1\",\n    \"hasCoApplicant\": true\n  },\n  \"application\": {\n    \"salesforceOpportunityId\": \"00600000000A001\",\n    \"caseId\": \"TW-621001\",\n    \"applicationType\": \"TOP_UP\",\n    \"contractNumber\": \"TW-C-77001\",\n    \"rcNumber\": \"MH12AB1001\",\n    \"purposeOfLoan\": \"OTHER\",\n    \"otherLoanPurpose\": \"Vehicle repairs\",\n    \"caseType\": \"general\",\n    \"webtopId\": \"WT-120401\"\n  },\n  \"applicant\": {\n    \"applicantRole\": \"PRIMARY\",\n    \"salutation\": \"Ms\",\n    \"firstName\": \"Asha\",\n    \"middleName\": \"Devi\",\n    \"lastName\": \"Rao\",\n    \"dateOfBirth\": \"1994-04-16\",\n    \"gender\": \"FEMALE\",\n    \"maritalStatus\": \"SINGLE\",\n    \"mothersMaidenName\": \"Meera Sen\",\n    \"mobileNumber\": \"0000011001\",\n    \"emailAddress\": \"asha@example.test\",\n    \"photo\": {\n      \"fileName\": \"synthetic.png\",\n      \"contentType\": \"image/png\",\n      \"encoding\": \"base64\",\n      \"data\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==\"\n    },\n    \"identityDetails\": {\n      \"panAvailable\": true,\n      \"panNumber\": \"TESTP1234Z\",\n      \"form60OrForm97Applicable\": false,\n      \"alternateIdType\": \"Passport\",\n      \"alternateIdNumber\": \"T0000011\",\n      \"alternateIdExpiryDate\": \"2032-01-01\",\n      \"ckycNumber\": \"000000000001001\"\n    },\n    \"disabilityDetails\": {\n      \"personWithDisability\": true,\n      \"disabilityType\": \"Locomotor\",\n      \"disabilityPercentage\": 45,\n      \"udidNumber\": \"TEST-UDID-101\",\n      \"udidEnrollmentNumber\": \"TEST-ENR-101\",\n      \"udidCardType\": \"Temporary\",\n      \"udidValidity\": \"2030-01-01\",\n      \"udidIssueDate\": \"2025-01-02\",\n      \"udidExpiryDate\": \"2030-01-01\",\n      \"udidCardColor\": \"yellow\"\n    }\n  },\n  \"residentialAddress\": {\n    \"addressType\": \"CURRENT\",\n    \"addressLine1\": \"1 Hill Rd\",\n    \"addressLine2\": \"Flat 2\",\n    \"addressLine3\": \"Wing B\",\n    \"landmark\": \"Library\",\n    \"locality\": \"Aundh\",\n    \"city\": \"Pune\",\n    \"state\": \"Maharashtra\",\n    \"postalCode\": \"411007\",\n    \"country\": \"India\",\n    \"yearsAtAddress\": 5,\n    \"monthsAtAddress\": 1,\n    \"yearsInCurrentCity\": 5,\n    \"monthsInCurrentCity\": 1\n  },\n  \"permanentAddress\": {\n    \"addressType\": \"PERMANENT\",\n    \"sameAsCurrentAddress\": true,\n    \"addressLine1\": \"1 Hill Rd\",\n    \"addressLine2\": \"Flat 2\",\n    \"addressLine3\": \"Wing B\",\n    \"landmark\": \"Library\",\n    \"locality\": \"Aundh\",\n    \"city\": \"Pune\",\n    \"state\": \"Maharashtra\",\n    \"postalCode\": \"411007\",\n    \"country\": \"India\",\n    \"ownershipType\": \"Owned\"\n  },\n  \"employmentDetails\": {\n    \"employmentType\": \"Self Employed\",\n    \"companyOrFirmName\": \"Example Mobility Ltd\",\n    \"designation\": \"Analyst\",\n    \"department\": \"Operations\",\n    \"natureOfBusiness\": \"Retail\",\n    \"currentBusinessStabilityYears\": 3.0,\n    \"totalBusinessStabilityYears\": 4.0,\n    \"sourceOfIncome\": \"Business\",\n    \"otherIncomeSource\": \"Rent\",\n    \"monthlyIncome\": 53000,\n    \"grossYearlyIncome\": 636000,\n    \"officeAddress\": {\n      \"addressLine1\": \"12 Market Rd\",\n      \"addressLine2\": \"Flat 2\",\n      \"addressLine3\": \"Wing B\",\n      \"landmark\": \"Library\",\n      \"locality\": \"Aundh\",\n      \"city\": \"Pune\",\n      \"state\": \"Maharashtra\",\n      \"postalCode\": \"411007\",\n      \"country\": \"India\"\n    }\n  },\n  \"references\": [\n    {\n      \"referenceSequence\": 1,\n      \"firstName\": \"Ravi\",\n      \"lastName\": \"Sen\",\n      \"relationshipWithApplicant\": \"Friend\",\n      \"mobileNumber\": \"0000012101\",\n      \"landlineNumber\": \"00000101\",\n      \"stdCode\": \"020\",\n      \"address\": {\n        \"addressLine1\": \"1 Example Road\",\n        \"city\": \"Pune\",\n        \"state\": \"Maharashtra\",\n        \"postalCode\": \"411007\",\n        \"country\": \"India\"\n      }\n    },\n    {\n      \"referenceSequence\": 2,\n      \"firstName\": \"Mira\",\n      \"lastName\": \"Das\",\n      \"relationshipWithApplicant\": \"Colleague\",\n      \"mobileNumber\": \"0000012102\",\n      \"landlineNumber\": \"00000102\",\n      \"stdCode\": \"020\",\n      \"address\": {\n        \"addressLine1\": \"2 Example Road\",\n        \"city\": \"Pune\",\n        \"state\": \"Maharashtra\",\n        \"postalCode\": \"411007\",\n        \"country\": \"India\"\n      }\n    }\n  ],\n  \"dealerDetails\": {\n    \"dealerName\": \"Test Motors\",\n    \"dealerCode\": \"TEST-D04\",\n    \"branchCode\": \"PUN-04\",\n    \"creCode\": \"TEST-63\",\n    \"salesRepresentativeName\": \"Tara Sen\"\n  },\n  \"assets\": [\n    {\n      \"assetSequence\": 1,\n      \"manufacturer\": \"Honda\",\n      \"vehicleName\": \"Activa\",\n      \"modelOrVariant\": \"125 Disc\",\n      \"quantity\": 1,\n      \"vehicleCost\": 100000,\n      \"currency\": \"INR\"\n    }\n  ],\n  \"schemeDetails\": {\n    \"currency\": \"INR\",\n    \"loanAmount\": 80000,\n    \"ltvPercentage\": 80,\n    \"tenureMonths\": 24,\n    \"irrPercentagePerAnnum\": 15,\n    \"roiPercentagePerAnnum\": 8.18,\n    \"emiAmount\": 3878.93,\n    \"processingFeePercentage\": 1.0,\n    \"documentationCharges\": 0,\n    \"postDisbursalDocumentCharges\": 250.0,\n    \"stampDuty\": 10.0,\n    \"dsaSubvention\": 0.0,\n    \"dealerSubvention\": 0.0\n  },\n  \"relationshipDeclarations\": {\n    \"relatedToDirector\": true,\n    \"relatedToSeniorOfficer\": false,\n    \"relatedPersons\": [\n      {\n        \"name\": \"Reva Sen\",\n        \"designation\": \"Director\",\n        \"relationship\": \"Sibling\"\n      }\n    ]\n  },\n  \"consents\": {\n    \"applicationDetailsVerified\": true,\n    \"irrAndRoiDifferenceUnderstood\": true,\n    \"ckycCommunicationConsent\": true,\n    \"insuranceCommunicationConsent\": true,\n    \"marketingCommunicationConsent\": false,\n    \"informationSharingConsent\": true,\n    \"uidaiRegisteredMobileDeclaration\": true,\n    \"referenceContactConsent\": true,\n    \"privacyPolicyAccepted\": true,\n    \"termsAndConditionsAccepted\": true\n  },\n  \"documents\": [\n    {\n      \"documentType\": \"PROOF_OF_ADDRESS\",\n      \"mandatory\": true,\n      \"submitted\": true\n    },\n    {\n      \"documentType\": \"PROOF_OF_IDENTITY\",\n      \"mandatory\": true,\n      \"submitted\": true\n    },\n    {\n      \"documentType\": \"SALARY_SLIPS\",\n      \"mandatory\": false,\n      \"submitted\": false\n    },\n    {\n      \"documentType\": \"BANK_STATEMENT\",\n      \"mandatory\": false,\n      \"submitted\": true\n    },\n    {\n      \"documentType\": \"INCOME_TAX_RETURN\",\n      \"mandatory\": false,\n      \"submitted\": true\n    },\n    {\n      \"documentType\": \"ENACH_OR_EMANDATE\",\n      \"mandatory\": false,\n      \"submitted\": true\n    },\n    {\n      \"documentType\": \"PDC\",\n      \"mandatory\": false,\n      \"submitted\": false\n    },\n    {\n      \"documentType\": \"RESIDENCE_OWNERSHIP_PROOF\",\n      \"mandatory\": false,\n      \"submitted\": false\n    },\n    {\n      \"documentType\": \"ADDITIONAL_DOCUMENT\",\n      \"mandatory\": false,\n      \"submitted\": false\n    },\n    {\n      \"documentType\": \"UDID\",\n      \"mandatory\": false,\n      \"submitted\": true\n    }\n  ],\n  \"digitalAcceptance\": {\n    \"accepted\": true,\n    \"acceptedDateTime\": \"2026-12-01T10:35:00+05:30\",\n    \"acceptanceIpAddress\": \"192.0.2.1\",\n    \"acceptanceChannel\": \"MOBILE\",\n    \"applicantRole\": \"PRIMARY\"\n  },\n  \"coApplicant\": {\n    \"applicant\": {\n      \"applicantRole\": \"CO-APPLICANT\",\n      \"salutation\": \"Ms\",\n      \"firstName\": \"Kiran\",\n      \"middleName\": \"\",\n      \"lastName\": \"Sen\",\n      \"dateOfBirth\": \"1994-04-16\",\n      \"gender\": \"OTHERS\",\n      \"maritalStatus\": \"SINGLE\",\n      \"mothersMaidenName\": \"Meera Sen\",\n      \"mobileNumber\": \"0000011001\",\n      \"emailAddress\": \"asha@example.test\",\n      \"photo\": {\n        \"fileName\": \"synthetic.png\",\n        \"contentType\": \"image/png\",\n        \"encoding\": \"base64\",\n        \"data\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==\"\n      },\n      \"identityDetails\": {\n        \"panAvailable\": true,\n        \"panNumber\": \"TESTP1234Z\",\n        \"form60OrForm97Applicable\": false,\n        \"alternateIdType\": \"Passport\",\n        \"alternateIdNumber\": \"T0000011\",\n        \"alternateIdExpiryDate\": \"2032-01-01\",\n        \"ckycNumber\": \"000000000001001\"\n      },\n      \"disabilityDetails\": {\n        \"personWithDisability\": true,\n        \"disabilityType\": \"Locomotor\",\n        \"disabilityPercentage\": 45,\n        \"udidNumber\": \"TEST-UDID-101\",\n        \"udidEnrollmentNumber\": \"TEST-ENR-101\",\n        \"udidCardType\": \"Temporary\",\n        \"udidValidity\": \"2030-01-01\",\n        \"udidIssueDate\": \"2025-01-02\",\n        \"udidExpiryDate\": \"2030-01-01\",\n        \"udidCardColor\": \"yellow\"\n      }\n    },\n    \"employmentDetails\": {\n      \"employmentType\": \"Self Employed\",\n      \"companyOrFirmName\": \"Example Mobility Ltd\",\n      \"designation\": \"Analyst\",\n      \"department\": \"Operations\",\n      \"natureOfBusiness\": \"Retail\",\n      \"currentBusinessStabilityYears\": 3.0,\n      \"totalBusinessStabilityYears\": 4.0,\n      \"sourceOfIncome\": \"Business\",\n      \"otherIncomeSource\": \"Rent\",\n      \"monthlyIncome\": 53000,\n      \"grossYearlyIncome\": 636000,\n      \"officeAddress\": {\n        \"addressLine1\": \"12 Market Rd\",\n        \"addressLine2\": \"Flat 2\",\n        \"addressLine3\": \"Wing B\",\n        \"landmark\": \"Library\",\n        \"locality\": \"Aundh\",\n        \"city\": \"Pune\",\n        \"state\": \"Maharashtra\",\n        \"postalCode\": \"411007\",\n        \"country\": \"India\"\n      }\n    },\n    \"residentialAddress\": {\n      \"addressType\": \"CURRENT\",\n      \"addressLine1\": \"1 Hill Rd\",\n      \"addressLine2\": \"Flat 2\",\n      \"addressLine3\": \"Wing B\",\n      \"landmark\": \"Library\",\n      \"locality\": \"Aundh\",\n      \"city\": \"Pune\",\n      \"state\": \"Maharashtra\",\n      \"postalCode\": \"411007\",\n      \"country\": \"India\",\n      \"yearsAtAddress\": 5,\n      \"monthsAtAddress\": 1,\n      \"yearsInCurrentCity\": 5,\n      \"monthsInCurrentCity\": 1\n    },\n    \"permanentAddress\": {\n      \"addressType\": \"PERMANENT\",\n      \"sameAsCurrentAddress\": true,\n      \"addressLine1\": \"1 Hill Rd\",\n      \"addressLine2\": \"Flat 2\",\n      \"addressLine3\": \"Wing B\",\n      \"landmark\": \"Library\",\n      \"locality\": \"Aundh\",\n      \"city\": \"Pune\",\n      \"state\": \"Maharashtra\",\n      \"postalCode\": \"411007\",\n      \"country\": \"India\",\n      \"ownershipType\": \"Owned\"\n    },\n    \"digitalAcceptance\": {\n      \"accepted\": true,\n      \"acceptedDateTime\": \"2026-12-01T10:35:00+05:30\",\n      \"acceptanceIpAddress\": \"192.0.2.1\",\n      \"acceptanceChannel\": \"MOBILE\",\n      \"applicantRole\": \"PRIMARY\"\n    },\n    \"application\": {\n      \"salesforceOpportunityId\": \"00600000000A001\",\n      \"caseId\": \"TW-621001\",\n      \"applicationType\": \"TOP_UP\",\n      \"contractNumber\": \"TW-C-77001\",\n      \"rcNumber\": \"MH12AB1001\",\n      \"purposeOfLoan\": \"OTHER\",\n      \"otherLoanPurpose\": \"Vehicle repairs\",\n      \"caseType\": \"general\",\n      \"webtopId\": \"WT-120401\"\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Terms and Conditions",
+      "request": {
+        "method": "POST",
+        "url": "https://python-server-saleforce.onrender.com/generate-pdf",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{PDF_API_KEY}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"metadata\": {\n    \"sourceSystem\": \"SFDC\",\n    \"documentType\": \"TWO_WHELLER_ANNEXURE\",\n    \"preferredLanguage\": \"hindi\",\n    \"loanApplicationId\": \"006TEST000012345\",\n    \"opportunityId\": \"261270983931\",\n    \"applicantId\": \"APP-DEMO-001\",\n    \"coApplicantId\": \"CO-DEMO-002\",\n    \"webtopId\": \"TW-DEMO-260014\",\n    \"generatedDateTime\": \"2026-12-14T05:00:00Z\"\n  },\n  \"executionDetails\": {\n    \"placeOfExecution\": \"Chennai\",\n    \"dateOfExecution\": \"14/12/2026\"\n  },\n  \"borrowerDetails\": {\n    \"applicantName\": \"Asha Rao\",\n    \"constitution\": \"Individual\",\n    \"arbitrationJurisdiction\": \"Chennai\",\n    \"mobileNumber\": \"0000000000\",\n    \"address\": {\n      \"addressLine1\": \"24 Lake View Road\",\n      \"addressLine2\": \"Flat 401\",\n      \"landmark\": \"Near Central Park\",\n      \"city\": \"Chennai\",\n      \"state\": \"Tamil Nadu\",\n      \"pincode\": \"600001\"\n    }\n  },\n  \"coBorrowerDetails\": {\n    \"name\": \"Kiran Rao\",\n    \"constitution\": \"Individual\",\n    \"address\": {\n      \"addressLine1\": \"38 Lake View Road\",\n      \"addressLine2\": \"Flat 401\",\n      \"landmark\": \"Near Central Park\",\n      \"city\": \"Chennai\",\n      \"state\": \"Tamil Nadu\",\n      \"pincode\": \"600001\"\n    }\n  },\n  \"assetDetails\": {\n    \"manufacturer\": \"Honda\",\n    \"vehicleModel\": \"Activa 125\",\n    \"variant\": \"Disc\",\n    \"engineNumber\": \"DEMOENG000123\",\n    \"chassisNumber\": \"DEMOCHASSIS000456\",\n    \"registrationNumber\": null,\n    \"dealerName\": \"Example Motors\",\n    \"dealerCode\": \"DLR-305\",\n    \"assetCost\": 108550\n  },\n  \"eSignDetails\": {\n    \"ipAddress\": \"192.0.2.38\",\n    \"dateTimeStamp\": \"14-12-2026 10:25:40\"\n  },\n  \"loanDetails\": {\n    \"loanProposalAccountNumber\": \"KFS-123\",\n    \"sanctionedLoanAmount\": 85500,\n    \"loanTerm\": 36,\n    \"numberOfEPIs\": 36,\n    \"epiAmount\": 3202,\n    \"annualInterestRate\": \"20.52 % p.a\"\n  },\n  \"feesAndCharges\": {\n    \"processingFees\": 1500,\n    \"insuranceCharges\": 1350,\n    \"hdfcLifeInsurance\": 700,\n    \"tataAigGeneralInsurance\": 450,\n    \"valuationFees\": null,\n    \"anyOtherCharges\": 500,\n    \"stampDuty\": 250,\n    \"postDisbursalCharges\": null,\n    \"documentationCharges\": 350,\n    \"cppCardProtectionPlan\": 200,\n    \"brokenPeriodInterest\": 125\n  },\n  \"aprDetails\": {\n    \"annualPercentageRate\": 23.75\n  },\n  \"customerConsent\": {\n    \"customerName\": \"Asha Rao\",\n    \"consentDate\": \"14-12-2026 10:25:40\",\n    \"customerIP\": \"192.0.2.38\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Top-Up Terms and Conditions",
+      "request": {
+        "method": "POST",
+        "url": "https://python-server-saleforce.onrender.com/generate-pdf",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{PDF_API_KEY}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"metadata\": {\n    \"sourceSystem\": \"SFDC\",\n    \"documentType\": \"TWO_WHEELER_TOPUP_ANNEXURE\",\n    \"preferredLanguage\": \"hindi\",\n    \"loanApplicationId\": \"006TEST000012345\",\n    \"opportunityId\": \"261270983931\",\n    \"applicantId\": \"APP-DEMO-001\",\n    \"coApplicantId\": \"CO-DEMO-002\",\n    \"webtopId\": \"TW-DEMO-260014\",\n    \"generatedDateTime\": \"2026-12-14T05:00:00Z\"\n  },\n  \"executionDetails\": {\n    \"placeOfExecution\": \"Chennai\",\n    \"dateOfExecution\": \"14/12/2026\"\n  },\n  \"borrowerDetails\": {\n    \"applicantName\": \"Asha Rao\",\n    \"constitution\": \"Individual\",\n    \"arbitrationJurisdiction\": \"Chennai\",\n    \"mobileNumber\": \"0000000000\",\n    \"address\": {\n      \"addressLine1\": \"24 Lake View Road\",\n      \"addressLine2\": \"Flat 401\",\n      \"landmark\": \"Near Central Park\",\n      \"city\": \"Chennai\",\n      \"state\": \"Tamil Nadu\",\n      \"pincode\": \"600001\"\n    }\n  },\n  \"coBorrowerDetails\": {\n    \"name\": \"Kiran Rao\",\n    \"constitution\": \"Individual\",\n    \"address\": {\n      \"addressLine1\": \"38 Lake View Road\",\n      \"addressLine2\": \"Flat 401\",\n      \"landmark\": \"Near Central Park\",\n      \"city\": \"Chennai\",\n      \"state\": \"Tamil Nadu\",\n      \"pincode\": \"600001\"\n    }\n  },\n  \"assetDetails\": {\n    \"manufacturer\": \"Honda\",\n    \"vehicleModel\": \"Activa 125\",\n    \"variant\": \"Disc\",\n    \"engineNumber\": \"DEMOENG000123\",\n    \"chassisNumber\": \"DEMOCHASSIS000456\",\n    \"registrationNumber\": null,\n    \"dealerName\": \"Example Motors\",\n    \"dealerCode\": \"DLR-305\",\n    \"assetCost\": 108550\n  },\n  \"eSignDetails\": {\n    \"ipAddress\": \"192.0.2.38\",\n    \"dateTimeStamp\": \"14-12-2026 10:25:40\"\n  },\n  \"loanDetails\": {\n    \"loanProposalAccountNumber\": \"KFS-123\",\n    \"sanctionedLoanAmount\": 85500,\n    \"loanTerm\": 36,\n    \"numberOfEPIs\": 36,\n    \"epiAmount\": 3202,\n    \"annualInterestRate\": \"20.52 % p.a\"\n  },\n  \"feesAndCharges\": {\n    \"processingFees\": 1500,\n    \"insuranceCharges\": 1350,\n    \"hdfcLifeInsurance\": 700,\n    \"tataAigGeneralInsurance\": 450,\n    \"valuationFees\": null,\n    \"anyOtherCharges\": 500,\n    \"stampDuty\": 250,\n    \"postDisbursalCharges\": null,\n    \"documentationCharges\": 350,\n    \"cppCardProtectionPlan\": 200,\n    \"brokenPeriodInterest\": 125\n  },\n  \"aprDetails\": {\n    \"annualPercentageRate\": 23.75\n  },\n  \"customerConsent\": {\n    \"customerName\": \"Asha Rao\",\n    \"consentDate\": \"14-12-2026 10:25:40\",\n    \"customerIP\": \"192.0.2.38\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -396,6 +396,17 @@ Use `http://127.0.0.1:8090` as the Postman base URL. The terminal shows the path
 
 **Linux server or container.** Start with `python server.py`. Gunicorn manages Uvicorn workers and replaces exited workers. [Dockerfile](Dockerfile) packages this target, installs the runtime and AWS SDK locks and starts as a non-root user. Supply production settings at runtime. Configure the CloudWatch destination and check each required edition in `/ready` before routing traffic.
 
+### Test on Render with Postman
+
+Use **synthetic data only** on this test service. Its PDF audit trail is disabled. Production requires auditing.
+
+1. Import the [Render Postman collection](tests/postman/TW-Render.postman_collection.json). Check that the host is `python-server-saleforce.onrender.com` before entering your key.
+2. Set the local value of the collection variable `PDF_API_KEY` to the test service's key. Keep the shared value blank.
+3. Run **Health** and **Readiness and audit status**. Both should return HTTP 200. Check that `/ready` shows the expected `release`, `auditEnabled: false` and four ready document types.
+4. Send the four Hindi examples. KFS and the co-applicant application return PDF bytes. Each agreement returns `base64Data` and two signing rectangles in `coordinates`.
+
+To reproduce this setup, configure the Render Docker service with `APP_ENV=development`, `PDF_AUDIT_ENABLED=0` and a private `PDF_API_KEY`. Set the Docker command to `env -u HEALTH_PORT python server.py` and the health check path to `/health`. This keeps the health and PDF routes on the same public port. The separate listener on port 8001 serves only `/health`.
+
 ### AWS Lambda
 
 Template approval files are optional by default. Start with the [release checks and incident runbook](LAMBDA_RELEASE.md). Use a private S3 deployment bucket for the ZIP. The deployment package includes the locked AWS SDK.
