@@ -1,4 +1,5 @@
-from services.errors import DocumentError
+from models.kfs_schema import money_input
+from services.errors import DocumentError, ErrorDetail
 
 
 def json_type(value):
@@ -36,6 +37,21 @@ def scalar(obj, path):
     if isinstance(value, (dict, list)):
         invalid(f"{path} must be a scalar value. Received {json_type(value)}.")
     return value
+
+
+def gross_fee(body, fee):
+    """Read a configured gross amount without deriving a net fee or a GST value."""
+    path = f"feeAndCharges.{fee}.grossAmount"
+    value = get(body, path)
+    if value is None:
+        return None
+    try:
+        return money_input(value)
+    except ValueError:
+        code = "INVALID_FINANCIAL_DATA"
+        raise DocumentError(
+            code, ErrorDetail(f"{path} requires a numeric amount or null.", code, path)
+        ) from None
 
 
 def fields(obj, mapping):

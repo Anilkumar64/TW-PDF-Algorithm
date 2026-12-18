@@ -173,6 +173,17 @@ def test_pair(client, language, kind, count):
     assert results[0] == results[1]
 
 
+def kfs_cell(doc, field):
+    """Read complete words in the cell, excluding overlapping bounds of nearby Indic glyphs."""
+    rect = field["rect"] if "rect" in field else (
+        field["x"], field["y"] - 10, field["x"] + field["max_width"], field["y"] + 4
+    )
+    # Serialized label origins can differ by a few ten-thousandths of a point.
+    box = pymupdf.Rect(rect) + (-0.001, -0.001, 0.001, 0.001)
+    words = doc[field["page"] - 1].get_text("words")
+    return " ".join(w[4] for w in words if box.contains(pymupdf.Rect(w[:4])))
+
+
 @pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
 @pytest.mark.parametrize("route", ROUTES)
 def test_salesforce_loan_and_fee_cells(client, language, route):
@@ -198,15 +209,32 @@ def test_salesforce_loan_and_fee_cells(client, language, route):
             "total_gst": "1.24",
             "net_disbursed_amount": "77,817.00",
         }.items():
-            f = fields[key]
-            rect = f["rect"] if "rect" in f else (
-                f["x"], f["y"] - 10, f["x"] + f["max_width"], f["y"] + 4
-            )
-            # Clipping individual glyphs also picks up Telugu vowel marks from
-            # the next row. Check that the entire printed amount fits its cell.
-            box = pymupdf.Rect(rect)
-            words = doc[f["page"] - 1].get_text("words")
-            assert [w[4] for w in words if box.contains(pymupdf.Rect(w[:4]))] == [expected], key
+            assert kfs_cell(doc, fields[key]) == expected, key
+
+
+@pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
+@pytest.mark.parametrize("route", ROUTES)
+def test_net_fee_cells_without_net_amounts(client, language, route):
+    """Gross fees identify a row but cannot supply or calculate a pre-tax amount."""
+    body = payload("kfs", language)
+    fees = body["feeAndCharges"]
+    fees.update(
+        processingFee={"grossAmount": 1180},
+        documentCharges={"grossAmount": 0, "amountExcludingGST": None},
+        cppInsurance={"grossAmount": -118},
+        hdfcInsurance={"grossAmount": 590, "amountExcludingGST": None},
+        aigInsurance={"grossAmount": 236},
+        additionalProcessingFee={"grossAmount": 500},
+        feeChargesGST=81.37,
+    )
+    data = read_result(client.post(route, params={"language": language}, json=body), route)
+    fields = json.loads(TemplateManager().paths("TW_KFS", language)[1].read_bytes())["fields"]
+    with pymupdf.open(stream=data) as doc:
+        for key in ("processing_fee", "documentation_charges", "cpp_charges",
+                    "hdfc_life_insurance", "tata_aig_insurance", "other_charges"):
+            assert kfs_cell(doc, fields[key]) == "NA", key
+        assert kfs_cell(doc, fields["additional_processing_fee_label"]) == "Addl. processing fee"
+        assert kfs_cell(doc, fields["total_gst"]) == "81.37"
 
 
 @pytest.mark.parametrize("route", ROUTES)
@@ -225,7 +253,9 @@ def test_salesforce_loan_and_fee_cells(client, language, route):
         ("aprCalculation.additionalAnnualPercentageRate", 0.1),
         ("feeAndCharges.gstRate", "NaN"),
         ("feeAndCharges.feeChargesGST", "invalid"),
-        ("feeAndCharges.additionalProcessingFee", {"grossAmount": 10}),
+        ("feeAndCharges.additionalProcessingFee", {"grossAmount": "NaN"}),
+        ("feeAndCharges.processingFee", {"grossAmount": True}),
+        ("feeAndCharges.unknownFee", {"grossAmount": 10}),
         ("repaymentSchedule.installments", []),
         ("metadata.currency", "USD"),
     ],

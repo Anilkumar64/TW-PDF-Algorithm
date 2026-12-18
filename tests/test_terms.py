@@ -182,6 +182,30 @@ def test_terms_consent_sources(client):
             assert_footer(doc, *expected)
 
 
+@pytest.mark.parametrize("language,row,field", [
+    ("hindi", "additionalFeeRow", "lenderAmountExcludingGST"),
+    ("bengali", "additionalContingentCharge1", "disclosure"),
+    ("marathi", "additionalContingentCharge2", "disclosure"),
+])
+def test_optional_rows_without_a_printable_cell(client, language, row, field):
+    """Allow empty optional rows, but never silently discard a value, including zero."""
+    body = sample(language)
+    fees = body["feeAndCharges"]
+    fees["processingFee"] = {"grossAmount": 590, "amountExcludingGST": None}
+    fees["documentCharges"] = {"grossAmount": 118}
+    fields = json.loads(TemplateManager().paths("TW_TERMS", language)[1].read_bytes())["fields"]
+    for path, empty in [("/generate-pdf", {}), ("/generate-pdf-base64", {"label": " ", field: None})]:
+        fees[row] = empty
+        with open_agreement(client.post(path, json=body)) as doc:
+            assert cell(doc, fields["processing_fee"]) == "NA"
+            assert cell(doc, fields["documentation_charges"]) == ""
+    for value in (0, 12.34, "Fee"):
+        fees[row] = {field: value}
+        response = client.post("/generate-pdf", json=body)
+        assert response.status_code == 422
+        assert row in response.json()["message"]
+
+
 def test_terms_presence(client):
     """Preserve absent placeholders, replace nulls, and keep a supplied zero."""
     b = sample("hindi")

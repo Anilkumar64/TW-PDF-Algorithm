@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import re
 
 from adapters import topup_annexure
-from adapters.salesforce_common import blank, get, invalid, scalar
+from adapters.salesforce_common import blank, get, gross_fee, invalid, scalar
 from models.kfs_schema import calendar_date, currency_input, money_input
 from services.errors import DocumentError, ErrorDetail
 from settings import MAX_DATA_KEYS
@@ -184,20 +184,13 @@ def resolve(body, field, *, standard=False):
             value = lookup(body, field.get("alias"))
         if value is None:
             value = lookup(body, field.get("fallback"))
-        if not standard and source.startswith("feeAndCharges.additionalProcessingFee."):
-            amount = lookup(
-                body, "feeAndCharges.additionalProcessingFee.amountExcludingGST"
-            )
-            gross = lookup(body, "feeAndCharges.additionalProcessingFee.grossAmount")
-            if amount is None and gross is not None:
-                if money_input(gross) != 0:
-                    invalid("additionalProcessingFee requires amountExcludingGST")
-                amount = 0
-            if "default_label" in field:
-                if amount is not None and value is None:
-                    value = field["default_label"]
-            else:
-                value = amount
+        if not standard and source == "feeAndCharges.additionalProcessingFee.displayLabel":
+            # Either amount can identify the row. Only the mapped net amount
+            # supplies its currency and frequency cells.
+            net = lookup(body, "feeAndCharges.additionalProcessingFee.amountExcludingGST")
+            gross = gross_fee(body, "additionalProcessingFee")
+            if value is None and (net is not None or gross is not None):
+                value = field["default_label"]
         if value is None:
             return None
         if kind == "address":
@@ -311,5 +304,7 @@ def check_terms_rows(body, fields):
         else ("additionalFeeRow",)
     )
     for row in excluded:
-        if get(body, "feeAndCharges." + row) is not None:
-            invalid(f"{row} has no row in this language edition.")
+        entry = get(body, "feeAndCharges." + row)
+        if entry is None or (isinstance(entry, dict) and all(blank(v) for v in entry.values())):
+            continue
+        invalid(f"{row} has no row in this language edition.")

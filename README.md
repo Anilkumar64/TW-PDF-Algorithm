@@ -170,6 +170,10 @@ When two values target the same cell, the primary field wins even when it is zer
 
 Standard T&C uses the fallback when the primary key is omitted. Explicit nulls keep the standard agreement's `NA` behavior. KFS and Top-Up also allow the fallback when the primary amount is null. KFS prints only the GST supplied in `feeAndCharges.feeChargesGST`. Missing or null GST prints `NA`, and zero prints `0.00`.
 
+For a fee with separate gross and net amounts, send `amountExcludingGST` to populate the pre-tax cell. If Salesforce sends only `grossAmount`, KFS and nested Top-Up accept the request and print `NA` for the missing net amount. This also applies when gross is zero. Send an explicit net zero to print `0.00`. On standard T&C, omitting the net field preserves the original cell, while an explicit null prints `NA`. Python never subtracts tax from the gross amount to fill these cells.
+
+KFS still rejects nonzero itemized fees or a separate additional APR with no mapped field, and terms that conflict with the printed product. These errors prevent a PDF from omitting a disclosure or showing incompatible terms.
+
 ### Send a standard T&C annexure
 
 For the same [direct-fee payload](adapters/topup_annexure.py), change only `metadata.documentType`. Use `two_wheller_annexure` for the standard `TW-Terms&Conditions` templates and `TWO_WHEELER_TOPUP_ANNEXURE` for the Top-Up templates. The standard route also accepts `TWO_WHEELER_ANNEXURE` and `TWO_WHELLER_ANNEXURE`. Both requests use `metadata.preferredLanguage`, `borrowerDetails.applicantName` and the optional `loanDetails.sanctionedLoanAmount`. The standard agreement preserves its rules for omitted fields, explicit nulls and optional signatures.
@@ -189,7 +193,7 @@ Optional extensions need confirmation from the document owner before rollout.
 - `customerAcceptance.borrowerSignatureBase64` and `coBorrowerSignatureBase64` take raw Base64 PNG or JPEG images. A name or consent flag alone never produces a signature. The service places supplied images without verifying the signer's identity.
 - `collaborativeLendingDetails` accepts `originatingREWithFundingProportion`, `partnerREWithFundingProportion` and `blendedInterestRate`.
 - Bengali, Gujarati, Marathi and Odia support `feeAndCharges.additionalFeeRow` with `serialNumber`, `label`, `lenderFrequency`, `lenderAmountExcludingGST`, `thirdPartyFrequency` and `thirdPartyAmountExcludingGST`.
-- The other six editions support `feeAndCharges.additionalContingentCharge1` and `additionalContingentCharge2` with `serialNumber`, `label` and `disclosure`. Supplying the wrong extra row layout returns HTTP 422.
+- The other six editions support `feeAndCharges.additionalContingentCharge1` and `additionalContingentCharge2` with `serialNumber`, `label` and `disclosure`. If an edition lacks a row, an empty object or an object containing only nulls and blank strings is ignored. Any supplied content in that row, including zero, returns HTTP 422.
 
 ### Send a Top-Up annexure
 
@@ -223,7 +227,7 @@ print(result["coordinates"])
 PY
 ```
 
-Check `documentTypes.TW_TOP_UP.availability` on `/ready`. This nested format uses 44 body placements including the two city marks. The direct format adds the valuation field. Missing optional body values print as `NA`. Execution place, vehicle registration and post-disbursal charges have no source in the supplied contract. The optional `feeAndCharges.otherCharges` and `otherPenalCharges` fields supply the two additional disclosure rows. Confirm these extensions and the additional processing fee placement with the document owner before release. The lender fee uses `additionalProcessingFee.amountExcludingGST`. A nonzero gross amount alone cannot supply this cell.
+Check `documentTypes.TW_TOP_UP.availability` on `/ready`. This nested format uses 44 body placements including the two city marks. The direct format adds the valuation field. Missing optional body values print as `NA`. Execution place, vehicle registration and post-disbursal charges have no source in the supplied contract. The optional `feeAndCharges.otherCharges` and `otherPenalCharges` fields supply the two additional disclosure rows. Confirm these extensions and the additional processing fee placement with the document owner before release. The lender fee uses `additionalProcessingFee.amountExcludingGST`. With only a gross amount, the row keeps the fee label and prints `NA` for both the frequency and net fee.
 
 The `consent_footer` mapping repeats on every Top-Up page. It uses `customerAcceptance.customerName`, falling back to `borrowerDetails.applicantName` when the customer name key is omitted. The IP comes from `customerAcceptance.ipAddress`. A valid `customerAcceptance.consentDateTimeIST` adds “Available From Customer” and prints the time in IST as `DD-MM-YYYY HH:MM:SS`. An e-sign timestamp alone only fills the separate body timestamp. Omitted footer values stay blank when no fallback exists. Explicit nulls print as `NA`.
 

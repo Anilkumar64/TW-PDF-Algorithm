@@ -169,6 +169,20 @@ def test_calendar_and_fee_precision():
     assert "total_gst" not in fields
 
 
+@pytest.mark.parametrize("fee,expected", [
+    ({"grossAmount": 0}, None),
+    ({"grossAmount": -118, "amountExcludingGST": None}, None),
+    ({"grossAmount": 118, "amountExcludingGST": 0}, Decimal("0.00")),
+    ({"grossAmount": 118, "amountExcludingGST": "99.995"}, Decimal("100.00")),
+])
+def test_additional_processing_fee_basis(fee, expected):
+    """Preserve supplied net amounts, leaving missing net and total GST uncalculated."""
+    data = {}
+    additional_fee_disclosures({"feeAndCharges": {"additionalProcessingFee": fee}}, data)
+    assert data["other_charges"] == expected
+    assert "total_gst" not in data
+
+
 def test_scalar_contract():
     """Check dotted field access and rejection of invalid Salesforce value shapes."""
     assert common.json_type(None) == "null"

@@ -13,7 +13,6 @@ from api.validation import validate
 from core.tw_paths import BASE_DIR, JOURNEY
 from services.template_manager import TemplateManager, REGIONAL_LANGUAGES
 from services.document_router import route_and_generate
-from services.errors import DocumentError
 from adapters import topup_annexure
 from adapters.salesforce_topup import (
     consent_footer_values,
@@ -154,7 +153,7 @@ def test_fee_cells(case):
         expected = ["NA"] * 5
     elif case == "zero":
         fees.update(
-            additionalProcessingFee={"grossAmount": 0},
+            additionalProcessingFee={"grossAmount": 0, "amountExcludingGST": 0},
             otherCharges=0,
             otherPenalCharges=0,
         )
@@ -193,12 +192,37 @@ def test_fee_cells(case):
         assert "₹600/-" in doc[12].get_text()
 
 
-def test_no_gross_substitution():
-    """A nonzero gross amount cannot fill a tax-exclusive cell."""
+@pytest.mark.parametrize("path", ["/generate-pdf", "/generate-pdf-base64"])
+@pytest.mark.parametrize("fee", [
+    {"grossAmount": 500},
+    {"grossAmount": 0},
+    {"grossAmount": -118, "amountExcludingGST": None, "displayLabel": "Fee credit"},
+])
+def test_no_gross_substitution(client, path, fee):
+    """A gross-only additional fee leaves the net value and frequency unavailable."""
     body = json.loads(FIXTURE.read_bytes())
-    body["feeAndCharges"]["additionalProcessingFee"] = {"grossAmount": 500}
-    with pytest.raises(DocumentError, match="requires amountExcludingGST"):
-        preview(body)
+    body["metadata"]["PreferredLanguage"] = "hindi"
+    body["feeAndCharges"]["additionalProcessingFee"] = fee
+    fields = json.loads(CONFIG.read_bytes())["fields"]
+    with open_agreement(client.post(path, json=body)) as doc:
+        for name, expected in {
+            "additional_processing_fee": "NA",
+            "additional_fee_frequency": "NA",
+            "additional_fee_label": fee.get("displayLabel", "Addl. processing fee"),
+        }.items():
+            field = fields[name]
+            assert doc[field["page"] - 1].get_textbox(field["rect"]).strip() == expected
+
+
+def test_invalid_additional_fee_gross(client):
+    """Name the malformed gross amount in the response, without echoing its value."""
+    body = json.loads(FIXTURE.read_bytes())
+    body["metadata"]["PreferredLanguage"] = "hindi"
+    body["feeAndCharges"]["additionalProcessingFee"] = {"grossAmount": "NaN"}
+    response = client.post("/generate-pdf", json=body)
+    assert response.status_code == 422
+    assert response.json()["errorDetails"][0]["field"] == "feeAndCharges.additionalProcessingFee.grossAmount"
+    assert "NaN" not in response.text
 
 
 @pytest.mark.parametrize("language", REGIONAL_LANGUAGES)

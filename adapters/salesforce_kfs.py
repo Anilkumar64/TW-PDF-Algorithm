@@ -6,7 +6,7 @@ from services.errors import DocumentError
 from settings import MAX_KFS_ROWS
 
 
-from adapters.salesforce_common import blank, invalid, get, scalar, fields, joined, items
+from adapters.salesforce_common import blank, invalid, get, gross_fee, scalar, fields, joined, items
 
 from core.kfs_product import PRODUCT
 
@@ -75,30 +75,28 @@ def fee_amount(value):
 
 
 def additional_fee_disclosures(body, data):
-    """Map the additional processing fee and reject itemized charges with no printable field."""
+    """Keep gross amounts separate from net disclosures and reject unmapped charges."""
     fees = get(body, "feeAndCharges")
-    gross = scalar(fees, "additionalProcessingFee.grossAmount")
+    gross = gross_fee(body, "additionalProcessingFee")
     net = scalar(fees, "additionalProcessingFee.amountExcludingGST")
     for key, item in (fees or {}).items():
-        if key in (*FEE_ITEMS, "additionalProcessingFee") or not isinstance(item, dict):
+        if key == "additionalProcessingFee" or not isinstance(item, dict):
+            continue
+        if key in FEE_ITEMS:
+            gross_fee(body, key)
             continue
         if any(
             item.get(field) is not None and amount(item[field]) != 0
             for field in ("grossAmount", "amountExcludingGST")
         ):
             raise DocumentError("UNMAPPED_DISCLOSURE", "Unmapped itemized fee.")
-    if net is None and (gross is None or amount(gross) == 0):
+    if gross is None and net is None:
         return
-    if net is None:
-        invalid("Supply the tax-exclusive additional processing fee.")
-    # Only feeAndCharges.feeChargesGST supplies the GST cell. A net amount
-    # is independently printable even when no gross amount or tax is supplied.
-    data["other_charges"] = fee_amount(net)
+    # An explicitly empty value prints NA in this otherwise optional row.
+    data["other_charges"] = None if net is None else fee_amount(net)
     data["additional_processing_fee_label"] = PRODUCT.additional_processing_fee_label
     if (rate := scalar(fees, "gstRate")) is not None:
         amount(rate)
-    if gross is not None:
-        amount(gross)
 
 
 def malayalam_address(text, address):
@@ -194,13 +192,6 @@ def kfs(body, trace_id, language):
             "UNMAPPED_DISCLOSURE",
             "The KFS mapping has no separate field for the additional fee or APR.",
         )
-    for fee in FEE_ITEMS:
-        obj = get(body, "feeAndCharges." + fee)
-        if (
-            scalar(obj, "grossAmount") is not None
-            and scalar(obj, "amountExcludingGST") is None
-        ):
-            invalid("Supply the tax-exclusive fee for the printed KFS.")
     data = fields(body, KFS)
     data.update(co_borrower_disclosures(body, language))
     for field, key in (
