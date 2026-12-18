@@ -242,13 +242,13 @@ def pipeline(request, as_json):
             manager.signing_areas(req.formType, req.language)
             if req.formType in ANNEXURES else None
         )
+        if coordinates is not None:
+            # Both agreement routes expose the same Base64-encoded JSON array.
+            areas = json.dumps(
+                [area.model_dump() for area in coordinates], separators=(",", ":")
+            ).encode("utf-8")
+            pdf_headers["X-Signature-Coordinates-Base64"] = base64.b64encode(areas).decode("ascii")
         if not as_json:
-            if coordinates is not None:
-                # The body stays a standalone PDF. Encode only the two signing rectangles.
-                areas = json.dumps(
-                    [area.model_dump() for area in coordinates], separators=(",", ":")
-                ).encode("utf-8")
-                pdf_headers["X-Signature-Coordinates-Base64"] = base64.b64encode(areas).decode("ascii")
             filename = download_name(req, request_id, applicant_only)
             response = Response(
                 pdf,

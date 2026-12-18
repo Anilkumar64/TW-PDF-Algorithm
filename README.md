@@ -102,13 +102,15 @@ unset PDF_API_KEY
 | `GET /health` | Public | Cached dependency status and reasons. HTTP 200 for UP, 503 for DOWN. |
 | `GET /ready` | `X-API-Key` | Status plus release, audit flag, document availability and resource details. |
 | `POST /generate-pdf` | `X-API-Key` | PDF bytes with an attachment filename. Agreements also include the `X-Signature-Coordinates-Base64` response header. |
-| `POST /generate-pdf-base64` | `X-API-Key` | Agreements return eSign JSON. KFS and applications return JSON with `pdfBase64` and document metadata. |
+| `POST /generate-pdf-base64` | `X-API-Key` | Agreements return eSign JSON and the same `X-Signature-Coordinates-Base64` response header. KFS and applications return JSON with `pdfBase64` and document metadata. |
 
 For Salesforce or Postman, send `Content-Type: application/json` and the service key in `X-API-Key`. Use **Body → raw → JSON** in Postman and paste a complete fixture. KFS and Digital Application forms can use `?language=hindi`.
 
 ### Agreement response for eSign
 
-**PDF download.** For standard and Top-Up T&C, `POST /generate-pdf` returns the original PDF bytes as `application/pdf`. In Postman, open the response **Body** to view the PDF and **Headers** to copy `X-Signature-Coordinates-Base64`. Decode that header once as standard Base64 and parse the UTF-8 JSON array. It contains the same two rectangles shown under `coordinates` below. This Python example reads both from a successful HTTP response.
+For standard and Top-Up T&C, both routes return `X-Signature-Coordinates-Base64` on success. In Postman, open the response **Headers** tab. Decode the header once as standard Base64 and parse the UTF-8 JSON array of two rectangles. The JSON route also includes the same array in the body under `coordinates`.
+
+**PDF download.** `POST /generate-pdf` returns the original PDF bytes as `application/pdf`. In Postman, open the response **Body** to view the PDF. This Python example reads the PDF and signing areas.
 
 ```python
 import base64
@@ -428,6 +430,6 @@ Run `python scripts/build_lambda.py` from the service root with Python 3.12 and 
 1. Upload the ZIP to a Python 3.12 **x86_64** function. Set the [handler](lambda_handler.py) to `lambda_handler.handler`.
 2. Set `APP_ENV=production`, `PDF_AUDIT_ENABLED=1`, `PDF_SERVICE_RELEASE`, `PDF_API_KEY`, `PDF_AUDIT_KEY_ID` and an independent `PDF_AUDIT_HMAC_KEY`. Use at least 32 random bytes per key. Configure the [CloudWatch audit stream](LAMBDA_RELEASE.md#2-choose-the-audit-store) or explicitly select the S3 journal. Keep credentials outside the archive.
 3. Connect `GET /health`, `GET /ready`, `POST /generate-pdf` and `POST /generate-pdf-base64` to this function using Lambda proxy integration. Both HTTP API payload 2.0 and REST API proxy events are supported. For REST API, configure [binary media types](https://docs.aws.amazon.com/apigateway/latest/developerguide/lambda-proxy-binary-media.html) for `application/pdf`. Use `Accept: application/pdf` on the PDF route and `Accept: application/json` on the Base64 route.
-4. Deploy the API stage. Verify `/health`, then call `/ready` and both POST routes with `X-API-Key`. Check PDF downloads for all four document types and `pdfBase64` for KFS and application JSON. For each agreement compare the two decoded header rectangles with `coordinates` from the JSON route. Check that the selected audit store has a matching signed record for each generated document.
+4. Deploy the API stage. Verify `/health`, then call `/ready` and both POST routes with `X-API-Key`. Check PDF downloads for all four document types and `pdfBase64` for KFS and application JSON. For each agreement, send the same payload to both routes. Verify the signing headers are identical and decode to the JSON body's `coordinates`. Check that the selected audit store has a matching signed record for each generated document.
 
 The first PDF invocation loads only the requested edition. Warm invocations reuse verified template bytes and copy the field map for each request. Health and readiness probes check the complete registry when due. The [Lambda runtime](api/lambda_runtime.py) checks remaining time before processing, before rendering, before recording success and after the write. It returns HTTP 504 for insufficient budget. The handler checks the budget before importing the PDF stack. It reserves three seconds on a cold worker and one second on a warm worker, with longer reserves before remote writes. Early admission failures log `lambda_admission_timeout` before any document processing or durable write. Probes recheck the audit store after a failed write and after confirmed delivery resumes. An operation already running can still reach the AWS timeout. Set the function and gateway deadlines using measured cold-start and rendering times.

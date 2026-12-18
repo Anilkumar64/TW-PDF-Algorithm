@@ -9,12 +9,12 @@ import pymupdf as pdf
 
 
 def agreement_coordinates(response):
-    """Read the lender rectangles from the contract for the requested route."""
-    header = "x-signature-coordinates-base64"
-    if response.request.url.path == "/generate-pdf":
-        return json.loads(b64decode(response.headers[header], validate=True).decode("utf-8"))
-    assert header not in response.headers
-    return response.json()["coordinates"]
+    """Decode the shared signing header and check the JSON body agrees with it."""
+    (header,) = response.headers.get_list("x-signature-coordinates-base64")
+    areas = json.loads(b64decode(header, validate=True).decode("utf-8"))
+    if response.request.url.path == "/generate-pdf-base64":
+        assert response.json()["coordinates"] == areas
+    return areas
 
 
 @contextmanager

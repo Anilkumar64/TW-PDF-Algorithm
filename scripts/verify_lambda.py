@@ -96,15 +96,15 @@ def verify_pdf(pdf, response, audit, spec, manager, binary, name):
     check(response["isBase64Encoded"] == binary, "Gateway binary flag mismatch")
     obj = None if binary else json.loads(response["body"])
     header = "x-signature-coordinates-base64"
-    check((header in headers) == (binary and agreement), "Unexpected signing header state")
+    check((header in headers) == agreement, "Unexpected signing header state")
+    if agreement:
+        areas = json.loads(b64decode(headers[header], validate=True).decode("utf-8"))
     if binary:
         encoded = response["body"]
-        if agreement:
-            areas = json.loads(b64decode(headers[header], validate=True).decode("utf-8"))
     elif agreement:
         check(set(obj) == {"base64Data", "coordinates"}, "Unexpected agreement envelope")
         encoded = obj["base64Data"]
-        areas = obj["coordinates"]
+        check(areas == obj["coordinates"], "Signing header and JSON coordinates differ")
     else:
         encoded = obj["pdfBase64"]
     data = b64decode(encoded, validate=True)

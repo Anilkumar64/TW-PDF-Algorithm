@@ -141,7 +141,7 @@ def test_lazy_templates_and_complete_health(invoke, monkeypatch):
 @pytest.mark.parametrize("fixture", ["terms", "topup-english-charges"])
 @pytest.mark.parametrize("rest", [True, False])
 def test_annexure_across_warm_requests(invoke, fixture, rest):
-    """Exercise both consent footers and check that customer names never carry over."""
+    """Verify identical signing headers and independent consent footers on both routes."""
     payload = json.loads((FIXTURES / f"{fixture}.json").read_text())
     payload["metadata"].update(PreferredLanguage="telugu", loanApplicationId="006TEST")
     for name, path in [
@@ -159,11 +159,12 @@ def test_annexure_across_warm_requests(invoke, fixture, rest):
             # API Gateway decodes the Lambda transport body before returning the PDF.
             assert response["isBase64Encoded"]
             encoded = response["body"]
-            areas = json.loads(base64.b64decode(headers["x-signature-coordinates-base64"], validate=True))
+            signing_header = headers["x-signature-coordinates-base64"]
+            areas = json.loads(base64.b64decode(signing_header, validate=True))
         else:
             assert headers["content-type"] == "application/json"
             assert not response["isBase64Encoded"]
-            assert "x-signature-coordinates-base64" not in headers
+            assert headers["x-signature-coordinates-base64"] == signing_header
             body = json.loads(response["body"])
             assert set(body) == {"base64Data", "coordinates"}
             encoded = body["base64Data"]
