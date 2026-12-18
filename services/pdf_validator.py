@@ -172,7 +172,7 @@ def verify_application_fields(page, entries):
 
 @phase("outputValidationMs")
 def validate_output(
-    data, original, manifest, expected_rows=(), table=None, schedule=None
+    data, original, manifest, expected_rows=(), table=None, schedule=None, *, lender_coordinates=()
 ):
     """Reopen the generated PDF and verify preserved content, fields and schedule integrity."""
     try:
@@ -183,6 +183,14 @@ def validate_output(
                 and not doc.needs_pass
                 and len(doc) == len(original) + manifest.extra_pages
             )
+            for area in lender_coordinates:
+                page = doc[area.pageNumber - 1]
+                check(page.transformation_matrix == original[page.number].transformation_matrix)
+                box = fitz.Rect(area.llx, area.lly, area.urx, area.ury) * page.transformation_matrix
+                check(not box.is_empty and page.rect.contains(box))
+                # The returned target must still be blank in the final PDF, including any images.
+                pixels = page.get_pixmap(clip=box, matrix=fitz.Matrix(2, 2), colorspace=fitz.csGRAY)
+                check(pixels.samples.count(255) == pixels.width * pixels.height)
             if schedule is not None:
                 check(len(expected_rows) == len(schedule))
                 for cells, row in zip(expected_rows, schedule):

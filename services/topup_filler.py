@@ -5,6 +5,7 @@ import pymupdf as pdf
 import base64
 from io import BytesIO
 from PIL import Image, ImageOps
+from adapters import topup_annexure
 from adapters.salesforce_topup import (
     ABSENT,
     TERMS_TYPE,
@@ -220,12 +221,31 @@ def draw_signature(page, rect, value, manifest, key):
     manifest.signatures.setdefault(page.number, []).append((rect, current))
 
 
+def fit_proposal_number(value, field, defaults):
+    """Wrap long proposal IDs at an underscore, keeping every identifier character."""
+    rect = pdf.Rect(field["rect"])
+    size = field.get("minimum_font_size", defaults["minimum_font_size"])
+    font = pdf.Font(field.get("font_name", defaults["font_name"]))
+    if font.text_length(value, fontsize=size) <= rect.width:
+        return value
+    # Prefer a balanced pair of lines. A value that still cannot fit will
+    # trigger the normal FIELD_OVERFLOW error rather than being truncated.
+    breaks = [i for i, c in enumerate(value) if c == "_" and i]
+    if not breaks:
+        return value
+    split = min(breaks, key=lambda i: abs(2 * i - len(value)))
+    field["vertical_alignment"] = "top"
+    return value[:split] + "\n" + value[split:]
+
+
 def fill_annexure(req, templates):
     """Resolve the annexure, mark both legal options and verify the serialized PDF."""
     source, mapping = templates.resolve(req.formType, req.language)
     standard = req.formType == TERMS_TYPE
     if standard:
         check_terms_rows(req.data, mapping["fields"])
+    if req.direct_fees:
+        topup_annexure.apply_sources(mapping)
     manifest = Manifest()
     data = {}
     with pdf.open(stream=source, filetype="pdf") as doc:
@@ -236,6 +256,11 @@ def fill_annexure(req, templates):
             if value is ABSENT:
                 del mapping["fields"][key]
                 continue
+            if req.direct_fees and value is not None:
+                if key == "webtop_no":
+                    value = fit_proposal_number(value, field, mapping["defaults"])
+                elif key == "interest_rate":
+                    value = format(value, "f")
             if standard and "placeholder_rect" in field:
                 page = doc[field["page"] - 1]
                 clip = pdf.Rect(field["placeholder_rect"])
@@ -277,5 +302,7 @@ def fill_annexure(req, templates):
         unused = populate(doc, mapping, data, manifest, financial=True)
         result = doc.tobytes(garbage=4, deflate=True)
     with pdf.open(stream=source, filetype="pdf") as original:
-        count = validate_output(result, original, manifest)
+        count = validate_output(
+            result, original, manifest, lender_coordinates=mapping["lender_coordinates"]
+        )
     return result, count, unused

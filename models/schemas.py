@@ -53,6 +53,23 @@ class GeneratePdfRequest(BaseModel):
         return v.strip().lower() if isinstance(v, str) else v
 
 
+class SignatureCoordinate(BaseModel, frozen=True):
+    """One lender signing area in PDF points from the bottom-left of a one-based page."""
+
+    pageNumber: int = Field(ge=1)
+    lly: int
+    llx: int
+    urx: int
+    ury: int
+
+
+class AgreementResponse(BaseModel):
+    """Both agreement routes return the document and exactly two lender signing areas."""
+
+    base64Data: str
+    coordinates: tuple[SignatureCoordinate, SignatureCoordinate]
+
+
 class GeneratePdfBase64Response(BaseModel):
     status: Literal["SUCCESS"] = "SUCCESS"
     requestId: str

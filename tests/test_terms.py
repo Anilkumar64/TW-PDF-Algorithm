@@ -9,8 +9,11 @@ from PIL import Image
 import pymupdf as pdf
 import pytest
 
+from agreement_checks import open_agreement
 from core.tw_paths import BASE_DIR, TERMS_FOLDER
-from services.template_manager import LANGUAGES
+from services.lender_signatures import lender_coordinates
+from services.pdf_validator import Manifest, PdfValidationError, validate_output
+from services.template_manager import REGIONAL_LANGUAGES, TemplateManager
 
 FOOTER = pdf.Rect(24, 786, 190, 837)
 
@@ -48,17 +51,30 @@ def cell(doc, spec):
     return " ".join(doc[spec["page"] - 1].get_textbox(pdf.Rect(spec["rect"])).split())
 
 
-@pytest.mark.parametrize("language", LANGUAGES)
-def test_terms_api(client, language):
+def test_lender_target_integrity():
+    """Reject a wrong page and an occupied signing area even on an otherwise identical PDF."""
+    path, config, _ = TemplateManager().paths("TW_TERMS", "hindi")
+    fields = json.loads(config.read_bytes())["fields"]
+    with pdf.open(path) as doc:
+        areas = lender_coordinates(doc, fields)
+        fields["execution_place"]["page"] -= 1
+        with pytest.raises(ValueError, match="signature caption"):
+            lender_coordinates(doc, fields)
+        area = areas[0]
+        page = doc[area.pageNumber - 1]
+        rect = pdf.Rect(area.llx, area.lly, area.urx, area.ury) * page.transformation_matrix
+        page.draw_rect(rect, fill=(0, 0, 0))
+        data = doc.tobytes()
+        with pytest.raises(PdfValidationError):
+            validate_output(data, doc, Manifest(), lender_coordinates=areas)
+
+
+@pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
+@pytest.mark.parametrize("path", ["/generate-pdf", "/generate-pdf-base64"])
+def test_terms_api(client, language, path):
     """Verify each edition, including both independent city options and the fee basis."""
     body = sample(language)
-    response = client.post("/generate-pdf-base64", json=body)
-    assert response.status_code == 200, response.text[:250]
-    result = response.json()
-    assert (
-        result["fileName"]
-        == f"006TEST000012345_Terms_Conditions_{language.title()}.pdf"
-    )
+    response = client.post(path, json=body)
     config = json.loads(
         (
             BASE_DIR
@@ -68,7 +84,7 @@ def test_terms_api(client, language):
         ).read_bytes()
     )
     fields = config["fields"]
-    with pdf.open(stream=base64.b64decode(result["pdfBase64"])) as doc:
+    with open_agreement(response) as doc:
         assert len(doc) == config["page_count"]
         assert_footer(doc, "Asha Rao", "14-12-2026 10:25:40", "192.0.2.38")
         for key, expected in dict(
@@ -97,6 +113,37 @@ def test_terms_api(client, language):
                     )
                     for d in drawings
                 ) == (city == expected)
+
+
+@pytest.mark.parametrize(
+    "language,box_page,heading",
+    [
+        ("bengali", 8, "ঋণের বিবরণ\nঅংশ – ক"),
+        ("kannada", 10, "ಸಾಲ ವಿವರಗಳ ವಿಭಾಗ\nಭಾಗ"),
+    ],
+)
+def test_terms_part_a_page_break(client, language, box_page, heading):
+    """Keep the RBI row before the centered lender page and Part A after it."""
+    response = client.post("/generate-pdf", json=sample(language))
+    assert response.status_code == 200
+    with open_agreement(response) as doc:
+        terms, lender, part_a = doc[box_page - 2], doc[box_page - 1], doc[box_page]
+        url = "https://cms.rbi.org.in/cms/indexpage.html#eng"
+        (row,) = terms.search_for(url)
+        assert row.y1 < FOOTER.y0
+        assert any(link["from"].contains(row) for link in terms.get_links())
+        assert not part_a.search_for(url)
+        frame = pdf.Rect()
+        for drawing in lender.get_drawings():
+            frame |= drawing["rect"]
+        assert frame.width > 500 and frame.height > 100
+        assert frame.x0 + frame.x1 == pytest.approx(lender.rect.width, abs=0.1)
+        assert frame.y0 + frame.y1 == pytest.approx(lender.rect.height, abs=0.1)
+        assert not lender.get_links()
+        body = part_a.get_text(clip=pdf.Rect(0, 45, part_a.rect.width, FOOTER.y0))
+        assert body.strip().startswith(heading)
+        if language == "bengali":
+            assert "শংসাপত্র প্রদান করবে" in body
 
 
 def test_terms_consent_sources(client):
@@ -131,13 +178,13 @@ def test_terms_consent_sources(client):
         body["customerAcceptance"] = acceptance
         response = client.post("/generate-pdf", json=body)
         assert response.status_code == 200, response.text[:200]
-        with pdf.open(stream=response.content) as doc:
+        with open_agreement(response) as doc:
             assert_footer(doc, *expected)
 
 
 def test_terms_presence(client):
     """Preserve absent placeholders, replace nulls, and keep a supplied zero."""
-    b = sample("english")
+    b = sample("hindi")
     b["metadata"]["webtopId"] = None
     b["loanDetails"].pop("interestRate")
     b["loanDetails"]["loanAmount"] = 0
@@ -146,15 +193,12 @@ def test_terms_presence(client):
     b.pop("coBorrowerDetails")
     f = json.loads(
         (
-            BASE_DIR
-            / "config"
-            / TERMS_FOLDER
-            / "TW_Terms_Conditions_english_fields.json"
+            BASE_DIR / "config" / TERMS_FOLDER / "TW_Terms_Conditions_hindi_fields.json"
         ).read_bytes()
     )["fields"]
     r = client.post("/generate-pdf", json=b)
     assert r.status_code == 200
-    with pdf.open(stream=r.content) as doc:
+    with open_agreement(r) as doc:
         for key, text in dict(
             webtop_no="NA",
             interest_rate="<IRR %>",
@@ -167,9 +211,24 @@ def test_terms_presence(client):
             assert cell(doc, f[key]) == text, key
 
 
-def test_terms_signature_frames(client):
+@pytest.mark.parametrize(
+    "language,box_page,signature_page,page_count",
+    [
+        ("assamese", 7, 10, 15),
+        ("bengali", 8, 11, 15),
+        ("gujarati", 7, 10, 15),
+        ("hindi", 7, 10, 15),
+        ("kannada", 10, 13, 18),
+        ("malayalam", 9, 12, 16),
+        ("marathi", 7, 10, 14),
+        ("odia", 7, 10, 14),
+        ("tamil", 9, 12, 17),
+        ("telugu", 8, 11, 16),
+    ],
+)
+def test_terms_signature_frames(client, language, box_page, signature_page, page_count):
     """Check both image slots and reject unreadable content."""
-    b = sample("telugu")
+    b = sample(language)
     for name, color in [("borrower", "blue"), ("coBorrower", "green")]:
         buf = io.BytesIO()
         Image.new("RGB", (80, 30), color).save(buf, "PNG")
@@ -178,16 +237,55 @@ def test_terms_signature_frames(client):
         ).decode()
     r = client.post("/generate-pdf", json=b)
     assert r.status_code == 200
-    with pdf.open(stream=r.content) as doc:
+    with open_agreement(r) as doc:
         assert_footer(doc, "Asha Rao", "14-12-2026 10:25:40", "192.0.2.38")
         config = (
             BASE_DIR
             / "config"
             / TERMS_FOLDER
-            / "TW_Terms_Conditions_telugu_fields.json"
+            / f"TW_Terms_Conditions_{language}_fields.json"
         )
         fields = json.loads(config.read_bytes())["fields"]
+        assert len(doc) == page_count
+        for key in ("execution_place", "borrower_name", "co_applicant_address"):
+            assert fields[key]["page"] == box_page + 1
+        timestamp = fields["acceptance_timestamp"]
+        # Tamil fits the signature section below the final Part A row.
+        expected_page = signature_page if language == "tamil" else signature_page - 1
+        assert timestamp["page"] == expected_page
+        assert fields["webtop_no"]["page"] == signature_page + 1
+        box = doc[box_page - 1].get_text(clip=pdf.Rect(0, 45, 595, 785))
+        assert "Signed and delivered by the within named Lender" in box
+        assert "Authorised Signatory/ies" in box
+        assert "Signature of Applicant" not in box
+        assert "Privacy Policy" not in box
+        if language == "odia":
+            heading = "ଋଣ ବିବରଣୀ ବିଭାଗ"
+            assert heading not in box
+            assert (
+                doc[box_page]
+                .get_text(clip=pdf.Rect(0, 45, 595, 130))
+                .startswith(heading)
+            )
+        page = doc[signature_page - 1]
+        text = page.get_text()
+        assert "Privacy Policy" in text
+        (policy,) = page.search_for("Please refer to the privacy policy")
+        if language == "tamil":
+            assert policy.y0 > timestamp["rect"][3]
+        assert "Authorised Signatory/ies" in text
+        assert "Signature of Applicant" in text
+        (co_label,) = page.search_for("Signature of Co- Applicant")
+        assert policy.y1 < co_label.y0 < co_label.y1 < FOOTER.y0
+        assert "Signature Not Verified" not in text
+        (link,) = page.get_links()
+        assert link["uri"] == (
+            "https://www.tatacapital.com/content/dam/tata-capital/pdf/footer/"
+            "Privacy_Commitment.pdf"
+        )
+        assert link["from"].intersects(page.search_for(link["uri"])[0])
         for name in ("borrower_signature", "co_borrower_signature"):
+            assert fields[name]["page"] == len(doc)
             frame = pdf.Rect(fields[name]["rect"]) + (-0.1, -0.1, 0.1, 0.1)
             assert (
                 sum(
@@ -198,3 +296,86 @@ def test_terms_signature_frames(client):
             )
     b["customerAcceptance"]["borrowerSignatureBase64"] = "invalid"
     assert client.post("/generate-pdf", json=b).status_code == 422
+
+
+@pytest.mark.parametrize("language", REGIONAL_LANGUAGES)
+@pytest.mark.parametrize(
+    "fixture,name", [("terms", "name"), ("topup-english-charges", "applicantName")]
+)
+@pytest.mark.parametrize("path", ["/generate-pdf", "/generate-pdf-base64"])
+def test_annexure_minimum(client, language, fixture, name, path):
+    """An agreement without its borrower or sanctioned amount must never be issued."""
+    metadata = json.loads(
+        Path(__file__).with_name("fixtures").joinpath(fixture + ".json").read_bytes()
+    )["metadata"]
+    metadata.update(PreferredLanguage=language, requestId="issuance-test")
+    body = {"metadata": metadata}
+    response = client.post(path, json=body)
+    fields = {item["field"] for item in response.json()["errorDetails"]}
+    assert fields == {"borrowerDetails." + name, "loanDetails.loanAmount"}
+    assert (
+        response.status_code == 422 and response.json()["requestId"] == "issuance-test"
+    )
+    assert {"pdfBase64", "base64Data", "coordinates"}.isdisjoint(response.json())
+    for bad_name, bad_amount in [
+        (None, 1),
+        (" ", 1),
+        ("NA", 1),
+        (123, 1),
+        ("Asha", None),
+        ("Asha", ""),
+        ("Asha", True),
+    ]:
+        body.update(
+            borrowerDetails={name: bad_name}, loanDetails={"loanAmount": bad_amount}
+        )
+        response = client.post(path, json=body)
+        assert response.status_code == 422
+        assert {"pdfBase64", "base64Data", "coordinates"}.isdisjoint(response.json())
+
+
+@pytest.mark.parametrize("kind", ["TW_TERMS", "TW_TOP_UP"])
+def test_regional_annexure_files(kind):
+    """Catch stale PDFs or field maps even when the registry ignores them."""
+    manager = TemplateManager()
+    resources = [manager.paths(kind, language) for language in REGIONAL_LANGUAGES]
+    for index, pattern in ((0, "*.pdf"), (1, "*_fields.json")):
+        directory = resources[0][index].parent
+        assert set(directory.rglob(pattern)) == {paths[index] for paths in resources}
+
+
+@pytest.mark.parametrize("kind", ["TW_TERMS", "TW_TOP_UP"])
+def test_regional_annexure_readiness(client, kind):
+    """All three views of support must match the ten active regional editions."""
+    response = client.get("/ready")
+    assert response.status_code == 200
+    entry = response.json()["documentTypes"][kind]
+    assert entry["status"] == "READY"
+    assert len(entry["languages"]) == 10
+    assert set(entry["languages"]) == set(entry["resources"]) == set(REGIONAL_LANGUAGES)
+    assert entry["availability"] == dict.fromkeys(REGIONAL_LANGUAGES, "READY")
+
+
+@pytest.mark.parametrize("fixture", ["terms", "topup-english-charges"])
+@pytest.mark.parametrize("path", ["/generate-pdf", "/generate-pdf-base64"])
+@pytest.mark.parametrize(
+    "key,language,query",
+    [
+        ("PreferredLanguage", "english", None),
+        ("preferredLanguage", "  EnGLisH ", None),
+        ("PreferredLanguage", "hindi", "english"),
+        ("PreferredLanguage", "English", "english"),
+    ],
+)
+def test_annexure_english_rejected(client, fixture, path, key, language, query):
+    """An English request must never issue an agreement in a fallback language."""
+    body = json.loads(
+        Path(__file__).with_name("fixtures").joinpath(fixture + ".json").read_bytes()
+    )
+    body["metadata"].pop("PreferredLanguage")
+    body["metadata"][key] = language
+    response = client.post(path, json=body, params={"language": query} if query else {})
+    assert response.status_code == 422
+    assert response.json()["errorCode"] == "UNSUPPORTED_LANGUAGE"
+    assert {"pdfBase64", "base64Data", "coordinates"}.isdisjoint(response.json())
+    assert "content-disposition" not in response.headers

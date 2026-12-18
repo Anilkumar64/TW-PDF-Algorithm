@@ -5,3 +5,4 @@ httpx
 pip-audit
 hypothesis
 deal
+uv==0.11.7

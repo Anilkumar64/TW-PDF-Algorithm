@@ -8,8 +8,9 @@ from unittest.mock import Mock
 
 import pymupdf as fitz
 import pytest
+from starlette.datastructures import Headers
 
-import lambda_handler
+from api import lambda_runtime
 from adapters.salesforce_application import acceptance_date
 from adapters.salesforce_kfs import to_date, co_borrower_disclosures
 from adapters.salesforce_payload import normalize
@@ -23,16 +24,13 @@ from services.pdf_filler import display
 
 @pytest.mark.parametrize("elapsed, expected", [(4.99, 0), (5, 1), (60, 1)])
 def test_warm_refresh(monkeypatch, elapsed, expected):
-    """Check the refresh threshold for repeated warm Lambda invocations."""
-    health = SimpleNamespace(last_refresh=10, interval=5, refresh=Mock())
-    monkeypatch.setattr(
-        lambda_handler, "app", SimpleNamespace(state=SimpleNamespace(health=health))
-    )
-    monkeypatch.setattr(lambda_handler, "monotonic", lambda: 10 + elapsed)
-    adapter = Mock(return_value="reply")
-    monkeypatch.setattr(lambda_handler, "_adapter", lambda: adapter)
-    assert lambda_handler.handler("event", None) == "reply"
-    adapter.assert_called_once_with("event", None)
+    """Refresh both the template registry and dependencies only when a probe is due."""
+    health = lambda_runtime.LambdaHealth(Mock(), None, "test", 5)
+    health.last_refresh = 10
+    health.refresh = Mock()
+    monkeypatch.setattr(lambda_runtime, "monotonic", lambda: 10 + elapsed)
+    health.readiness()
+    assert health.manager.preload.call_count == expected
     assert health.refresh.call_count == expected
 
 
@@ -43,7 +41,7 @@ def test_key_boundary(header, allowed):
     """Verify API key comparison across missing, malformed and valid headers."""
     request = SimpleNamespace(
         app=SimpleNamespace(state=SimpleNamespace(key=b"fixture")),
-        headers={"x-api-key": header},
+        headers=Headers({"x-api-key": header}),
     )
     assert authorized(request) is allowed
 
@@ -147,42 +145,24 @@ def test_retention_bounds(monkeypatch, days):
 
 def test_audit_recovery(monkeypatch, tmp_path):
     """Exercise database recovery after audit initialization fails."""
-    for key in ("PDF_AUDIT_DB", "PDF_AUDIT_DB_URL", "PDF_AUDIT_RETENTION_DAYS"):
+    for key in ("PDF_AUDIT_DB", "PDF_AUDIT_RETENTION_DAYS"):
         monkeypatch.delenv(key, raising=False)
     with pytest.raises(audit.ConfigurationError):
         audit.configured_sink(True)
     assert isinstance(audit.configured_sink(False), audit.DevelopmentLogSink)
     monkeypatch.setenv("PDF_AUDIT_DB", str(tmp_path / "fixture.db"))
+    original = audit.DatabaseSink.initialize
     initialize = Mock(side_effect=[OSError, None])
-    monkeypatch.setattr(audit.DatabaseSink, "initialize", initialize)
+
+    def retry(sink, days):
+        initialize(days)
+        original(sink, days)
+
+    monkeypatch.setattr(audit.DatabaseSink, "initialize", retry)
     sink = audit.configured_sink(True)
     assert sink.pending_initialization == 90
-    sink.url = "synthetic"
-    sink._pg_probe = Mock()
     sink.probe()
-    sink._pg_probe.assert_called_once_with(False)
     assert sink.pending_initialization is None and initialize.call_count == 2
-
-
-@pytest.mark.parametrize("mode", ["connect", "deadline", "read", "write", "query"])
-def test_probe_cleanup(monkeypatch, mode):
-    """Check cleanup after a database probe cannot complete normally."""
-    pq = audit.pq
-    conn = Mock(socket=1)
-    conn.connect_poll.return_value = {
-        "connect": pq.PollingStatus.FAILED,
-        "query": pq.PollingStatus.OK,
-        "write": pq.PollingStatus.WRITING,
-    }.get(mode, pq.PollingStatus.READING)
-    conn.flush.return_value = conn.is_busy.return_value = False
-    conn.get_result.return_value = SimpleNamespace(status=pq.ExecStatus.FATAL_ERROR)
-    monkeypatch.setattr(pq, "PGconn", SimpleNamespace(connect_start=lambda url: conn))
-    monkeypatch.setattr(audit.select, "select", lambda *args: ([], [], []))
-    if mode == "deadline":
-        monkeypatch.setattr(audit, "monotonic", iter([0, 100]).__next__)
-    with pytest.raises(OSError):
-        audit.DatabaseSink(url="synthetic")._pg_probe(True)
-    conn.finish.assert_called_once()
 
 
 def test_listener_replacement(tmp_path):

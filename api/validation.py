@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from api.json_diagnostics import syntax_message, recover_members
 from adapters.salesforce_common import json_type, scalar
-from adapters.salesforce_topup import ANNEXURES, annexure
+from adapters.salesforce_topup import ANNEXURES, ANNEXURE_SELECTORS, annexure, validate_issuance
 from core.kfs_product import PRODUCT
 from adapters.salesforce_application import APPLICATION
 from models.kfs_schema import KfsData, KfsRequest, RepaymentRow, SalesforceKfsRequest, SalesforceRepaymentRow
@@ -214,17 +214,30 @@ def validate(body, request):
     """Normalize the document envelope and validate it against the selected request model."""
     metadata = body.get("metadata") if isinstance(body, dict) else None
     selector = metadata.get("documentType") if isinstance(metadata, dict) else None
-    annexure_kind = next((k for k, name in ANNEXURES.items() if name == selector), None)
+    annexure_kind = ANNEXURE_SELECTORS.get(selector) if isinstance(selector, str) else None
+    query_languages = request.query_params.getlist("language")
     if annexure_kind:
-        result = annexure(body, request.query_params.getlist("language"), request.state.trace_id,
+        result = annexure(body, query_languages, request.state.trace_id,
                           document_languages(annexure_kind), annexure_kind)
         request.state.correlation = result.requestId
+        validate_issuance(result)
         return result
+    # A single-value lookup would silently discard earlier language choices.
+    if len({value.strip().lower() for value in query_languages}) > 1:
+        raise DocumentError(
+            "UNSUPPORTED_LANGUAGE",
+            ErrorDetail(
+                "Multiple conflicting languages supplied. Please specify only one language.",
+                "UNSUPPORTED_LANGUAGE",
+                "language",
+            ),
+        )
     salesforce_kfs = isinstance(body, dict) and "metadata" in body
     envelope = "metadata" if salesforce_kfs else None
     if isinstance(body, dict) and "requestMetadata" in body:
         envelope = "requestMetadata"
-    body = normalize(body, request.query_params.get("language"), request.state.trace_id)
+    query_language = query_languages[0] if query_languages else None
+    body = normalize(body, query_language, request.state.trace_id)
     if not isinstance(body, dict) or not isinstance(body.get("data"), dict):
         raise DocumentError("INVALID_REQUEST", "Expected an object with a data object.")
     correlation = body.get("requestId")

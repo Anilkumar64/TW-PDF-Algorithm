@@ -61,7 +61,7 @@ def test_load_uses_loopback_without_redirects(monkeypatch):
 def test_listener_does_not_inherit_credentials(monkeypatch, tmp_path):
     """Check that listener startup excludes credentials from the child environment."""
     monkeypatch.setenv("PDF_API_KEY", "synthetic-test-key")
-    monkeypatch.setenv("PDF_AUDIT_DB_URL", "unused")
+    monkeypatch.setenv("PDF_AUDIT_HMAC_KEY", "unused")
     monkeypatch.setenv("HEALTH_REFRESH_SECONDS", "3")
     monkeypatch.delenv("PDF_SERVICE_RELEASE", raising=False)
     monkeypatch.setattr(

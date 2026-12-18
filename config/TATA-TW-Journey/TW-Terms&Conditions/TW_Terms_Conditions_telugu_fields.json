@@ -10,8 +10,8 @@
     ]
   },
   "template": "TW Terms and Conditions- v.08 (20260106)_Telugu.pdf",
-  "template_sha256": "27fafbc4e810212a10bcd0ab356b1041dc6ea9795b62f626696d05dbe86cee28",
-  "page_count": 15,
+  "template_sha256": "be657946fcec9e931d3eaf910266ff68d60305e8dfe59ea04871da167d1d8a56",
+  "page_count": 16,
   "defaults": {
     "font_name": "helv",
     "font_size": 8,
@@ -337,7 +337,7 @@
     "webtop_no": {
       "source": "metadata.webtopId",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         234,
         155.3,
@@ -361,7 +361,7 @@
     "sanctioned_loan_amount": {
       "source": "loanDetails.loanAmount",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         334,
         181.0,
@@ -374,7 +374,7 @@
     "loan_term": {
       "source": "loanDetails.loanTenureMonths",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         334,
         262.3,
@@ -387,7 +387,7 @@
     "number_of_epis": {
       "source": "loanDetails.loanTenureMonths",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         214,
         303.2,
@@ -400,7 +400,7 @@
     "epi_amount": {
       "source": "loanDetails.emiAmount",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         303.2,
@@ -413,7 +413,7 @@
     "interest_rate": {
       "source": "loanDetails.interestRate",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         214,
         385.3,
@@ -436,7 +436,7 @@
     "processing_fee": {
       "source": "feeAndCharges.processingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         559.3,
@@ -449,7 +449,7 @@
     "insurance_charges": {
       "source": "feeAndCharges.insuranceCharges.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         431,
         574.8,
@@ -462,7 +462,7 @@
     "hdfc_life_insurance": {
       "source": "feeAndCharges.hdfcLifeInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         431,
         590.3,
@@ -475,7 +475,7 @@
     "tata_aig_insurance": {
       "source": "feeAndCharges.tataAigGeneralInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         431,
         605.8,
@@ -488,7 +488,7 @@
     "stamp_duty": {
       "source": "feeAndCharges.stampCharges.amount",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         431,
         652.3,
@@ -501,7 +501,7 @@
     "post_disbursal_charges": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         667.8,
@@ -514,7 +514,7 @@
     "documentation_charges": {
       "source": "feeAndCharges.documentCharges.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         683.3,
@@ -527,7 +527,7 @@
     "cpp_charges": {
       "source": "feeAndCharges.cppInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         431,
         698.8,
@@ -540,7 +540,7 @@
     "broken_period_interest": {
       "source": "feeAndCharges.bpiCharges",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         714.3,
@@ -554,7 +554,7 @@
     "annual_percentage_rate": {
       "source": "aprCalculation.annualPercentageRate",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         729.8,
@@ -568,7 +568,7 @@
     "insurance_frequency": {
       "source": "feeAndCharges.insuranceCharges.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         344,
         574.8,
@@ -582,7 +582,7 @@
     "additional_fee_label": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         149.5,
         636.3,
@@ -597,7 +597,7 @@
     "additional_fee_frequency": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         214,
         636.8,
@@ -611,7 +611,7 @@
     "additional_processing_fee": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         636.8,
@@ -624,7 +624,7 @@
     "other_penal_charges": {
       "source": null,
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         265,
         89.0,
@@ -646,7 +646,7 @@
     "other_charges": {
       "source": null,
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         265,
         252.1,
@@ -659,7 +659,7 @@
     "insurance_lender_frequency": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         214,
         574.8,
@@ -672,7 +672,7 @@
     "insurance_lender_amount": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         265,
         574.8,
@@ -685,7 +685,7 @@
     "additional_fee_third_party_frequency": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         344,
         636.8,
@@ -698,7 +698,7 @@
     "additional_fee_third_party_amount": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         431,
         636.8,
@@ -711,7 +711,7 @@
     "contingent_charge_1_serial": {
       "source": "feeAndCharges.additionalContingentCharge1.serialNumber",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         37.5,
         440.3,
@@ -724,7 +724,7 @@
     "contingent_charge_1_label": {
       "source": "feeAndCharges.additionalContingentCharge1.label",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         73.5,
         440.3,
@@ -737,7 +737,7 @@
     "contingent_charge_1_disclosure": {
       "source": "feeAndCharges.additionalContingentCharge1.disclosure",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         264.5,
         440.3,
@@ -750,7 +750,7 @@
     "contingent_charge_2_serial": {
       "source": "feeAndCharges.additionalContingentCharge2.serialNumber",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         37.5,
         453.0,
@@ -763,7 +763,7 @@
     "contingent_charge_2_label": {
       "source": "feeAndCharges.additionalContingentCharge2.label",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         73.5,
         453.0,
@@ -776,7 +776,7 @@
     "contingent_charge_2_disclosure": {
       "source": "feeAndCharges.additionalContingentCharge2.disclosure",
       "type": "textbox",
-      "page": 12,
+      "page": 13,
       "rect": [
         264.5,
         453.0,
@@ -789,7 +789,7 @@
     "originating_re": {
       "source": "collaborativeLendingDetails.originatingREWithFundingProportion",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         37.5,
         223.9,
@@ -811,7 +811,7 @@
     "partner_re": {
       "source": "collaborativeLendingDetails.partnerREWithFundingProportion",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         190.5,
         223.9,
@@ -833,7 +833,7 @@
     "blended_interest_rate": {
       "source": "collaborativeLendingDetails.blendedInterestRate",
       "type": "textbox",
-      "page": 14,
+      "page": 15,
       "rect": [
         386.5,
         223.9,
@@ -855,7 +855,7 @@
     "borrower_signature": {
       "source": "customerAcceptance.borrowerSignatureBase64",
       "type": "image",
-      "page": 15,
+      "page": 16,
       "rect": [
         269.9,
         336.15,
@@ -875,7 +875,7 @@
     "co_borrower_signature": {
       "source": "customerAcceptance.coBorrowerSignatureBase64",
       "type": "image",
-      "page": 15,
+      "page": 16,
       "rect": [
         427.3,
         336.15,

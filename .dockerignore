@@ -1,6 +1,7 @@
 **
 !Dockerfile
 !requirements.lock
+!requirements-lambda.lock
 !main.py
 !server.py
 !settings.py

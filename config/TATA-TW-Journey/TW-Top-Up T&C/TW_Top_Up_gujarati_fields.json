@@ -2,8 +2,8 @@
   "document_type": "TWO_WHEELER_TOPUP_LOAN_Annexure",
   "language": "gujarati",
   "template": "TW Top-Up Terms and Conditions- v.06 (20260106)_Gujarati.pdf",
-  "template_sha256": "436b0b1c621965d648b260af4ab51c6e7965177d440142fbce308cfcb5a80f06",
-  "page_count": 14,
+  "template_sha256": "2113a0ec9331dab180d68406962ac1432e34867a3841ae246d466ad20e433193",
+  "page_count": 15,
   "defaults": {
     "font_name": "helv",
     "font_size": 8,
@@ -327,7 +327,7 @@
     "webtop_no": {
       "source": "metadata.webtopId",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         235,
         180.8,
@@ -351,7 +351,7 @@
     "sanctioned_loan_amount": {
       "source": "loanDetails.loanAmount",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         344,
         209.1,
@@ -364,7 +364,7 @@
     "loan_term": {
       "source": "loanDetails.loanTenureMonths",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         344,
         282.9,
@@ -377,7 +377,7 @@
     "number_of_epis": {
       "source": "loanDetails.loanTenureMonths",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         215,
         340.3,
@@ -390,7 +390,7 @@
     "epi_amount": {
       "source": "loanDetails.emiAmount",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         264,
         340.3,
@@ -403,7 +403,7 @@
     "interest_rate": {
       "source": "loanDetails.interestRate",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         215,
         412.6,
@@ -416,7 +416,7 @@
     "processing_fee": {
       "source": "feeAndCharges.processingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         264,
         637.7,
@@ -429,7 +429,7 @@
     "insurance_charges": {
       "source": "feeAndCharges.totalInsuranceValue.amountExcludingGST",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         426,
         653.2,
@@ -442,7 +442,7 @@
     "hdfc_life_insurance": {
       "source": "feeAndCharges.hdfcInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         426,
         668.7,
@@ -455,7 +455,7 @@
     "tata_aig_insurance": {
       "source": "feeAndCharges.aigInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         426,
         697.0,
@@ -468,7 +468,7 @@
     "stamp_duty": {
       "source": "feeAndCharges.stampCharges.amount",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         426,
         73.6,
@@ -481,7 +481,7 @@
     "post_disbursal_charges": {
       "source": null,
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         264,
         102.0,
@@ -494,7 +494,7 @@
     "documentation_charges": {
       "source": "feeAndCharges.documentCharges.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         264,
         117.5,
@@ -507,7 +507,7 @@
     "cpp_charges": {
       "source": "feeAndCharges.cppInsurance.amountExcludingGST",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         426,
         133.0,
@@ -520,7 +520,7 @@
     "broken_period_interest": {
       "source": "feeAndCharges.bpiCharges",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         264,
         161.3,
@@ -534,7 +534,7 @@
     "annual_percentage_rate": {
       "source": "aprCalculation.annualPercentageRate",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         264,
         192.3,
@@ -548,7 +548,7 @@
     "insurance_frequency": {
       "source": "feeAndCharges.totalInsuranceValue.amountExcludingGST",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         341,
         653.2,
@@ -562,7 +562,7 @@
     "additional_fee_label": {
       "source": "feeAndCharges.additionalProcessingFee.displayLabel",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         138.0,
         753.2,
@@ -577,7 +577,7 @@
     "additional_fee_frequency": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         215,
         753.7,
@@ -591,7 +591,7 @@
     "additional_processing_fee": {
       "source": "feeAndCharges.additionalProcessingFee.amountExcludingGST",
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         264,
         753.7,
@@ -604,7 +604,7 @@
     "other_penal_charges": {
       "source": "feeAndCharges.otherPenalCharges",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         264,
         269.3,
@@ -626,7 +626,7 @@
     "other_charges": {
       "source": "feeAndCharges.otherCharges",
       "type": "textbox",
-      "page": 11,
+      "page": 12,
       "rect": [
         264,
         454.7,
@@ -639,7 +639,7 @@
     "insurance_lender_frequency": {
       "source": null,
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         215,
         653.2,
@@ -652,7 +652,7 @@
     "insurance_lender_amount": {
       "source": null,
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         264,
         653.2,
@@ -665,7 +665,7 @@
     "additional_fee_third_party_frequency": {
       "source": null,
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         341,
         753.7,
@@ -678,7 +678,7 @@
     "additional_fee_third_party_amount": {
       "source": null,
       "type": "textbox",
-      "page": 10,
+      "page": 11,
       "rect": [
         426,
         753.7,

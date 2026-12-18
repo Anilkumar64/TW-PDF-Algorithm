@@ -93,6 +93,34 @@ def test_validation(client, code, body, status):
     assert not generation.generation_lock.locked()
 
 
+@pytest.mark.parametrize("kind", ["kfs", "single", "joint"])
+@pytest.mark.parametrize("route", ["/generate-pdf", "/generate-pdf-base64"])
+@pytest.mark.parametrize("languages", [("hindi", "telugu"), ("telugu", "hindi")])
+def test_conflicting_query_languages(client, kind, route, languages):
+    """Reject conflicting URL choices before rendering, regardless of their order."""
+    response = client.post(
+        route, params=[("language", lang) for lang in languages], json=payload(kind, "hindi")
+    )
+    assert response.status_code == 422
+    error = response.json()
+    assert error["errorCode"] == "UNSUPPORTED_LANGUAGE"
+    assert error["errorDetails"][0]["field"] == "language"
+    assert "pdfBase64" not in error
+    assert "X-PDF-SHA256" not in response.headers
+
+
+@pytest.mark.parametrize("kind", ["kfs", "single"])
+def test_matching_query_languages(client, kind):
+    """Equivalent choices after trimming and case normalization select one edition."""
+    response = client.post(
+        "/generate-pdf-base64",
+        params=[("language", " Hindi "), ("language", "hindi")],
+        json=payload(kind, "hindi"),
+    )
+    assert response.status_code == 200
+    assert response.json()["language"] == "hindi"
+
+
 def test_english_kfs_excluded(client):
     """Verify that English is unavailable for KFS generation."""
     ready = client.get("/ready")
@@ -221,6 +249,8 @@ def test_fatal_startup(monkeypatch, tmp_path, fault, caplog):
     """Check that invalid worker configuration stops startup with a diagnostic."""
     caplog.set_level(logging.INFO)
     monkeypatch.setenv("PDF_AUDIT_ENABLED", "1")
+    monkeypatch.setenv("PDF_AUDIT_BACKEND", "cloudwatch")
+    monkeypatch.delenv("PDF_AUDIT_LOG_GROUP", raising=False)
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("PDF_API_KEY", "a" * 32 if fault != "missing auth" else "")
     monkeypatch.setenv(
@@ -229,14 +259,13 @@ def test_fatal_startup(monkeypatch, tmp_path, fault, caplog):
             fault, "b" * 32
         ),
     )
-    monkeypatch.delenv("PDF_AUDIT_DB_URL", raising=False)
     monkeypatch.setenv(
         "PDF_AUDIT_DB", "" if fault == "missing store" else str(tmp_path / "audit.db")
     )
     with pytest.raises(RuntimeError), TestClient(main.FastAPI(lifespan=main.lifespan)):
         pass
     assert "CONFIG_INVALID" in caplog.text
-    setting = {"missing auth": "PDF_API_KEY", "missing store": "PDF_AUDIT_DB_URL"}.get(fault, "PDF_AUDIT_HMAC_KEY")
+    setting = {"missing auth": "PDF_API_KEY", "missing store": "PDF_AUDIT_LOG_GROUP"}.get(fault, "PDF_AUDIT_HMAC_KEY")
     assert setting in caplog.text
     assert "a" * 32 not in caplog.text and "b" * 32 not in caplog.text
 
@@ -342,7 +371,6 @@ with TestClient(main.app) as client:
         "PDF_API_KEY": "",
         "GENERATION_TIMEOUT_SECONDS": "1",
         "PDF_AUDIT_DB": str(tmp_path / "log"),
-        "PDF_AUDIT_DB_URL": "",
     }
     res = subprocess.run(
         [sys.executable, "-c", script],
@@ -352,24 +380,6 @@ with TestClient(main.app) as client:
         timeout=12,
     )
     assert res.returncode == 124 and b"worker_timeout" in res.stderr
-
-
-def test_postgres():
-    """Exercise the audit sink against the configured test PostgreSQL database."""
-    url = os.getenv("TEST_POSTGRES_URL")
-    if not url:
-        pytest.skip("Set TEST_POSTGRES_URL to a disposable database")
-    sink = DatabaseSink(url=url)
-    sink.initialize(90)
-    sink.probe()
-    from uuid import uuid4
-
-    trace = uuid4().hex
-    sink.write(dict(trace_id=trace, timestamp=datetime.now(UTC).isoformat()))
-    with sink.connect() as db:
-        assert db.execute(
-            "SELECT count(*) FROM pdf_audit WHERE trace_id=%s", (trace,)
-        ).fetchone() == (1,)
 
 
 def test_invalid_bounds():
@@ -449,7 +459,6 @@ def test_audit_off(monkeypatch, approved_root, tmp_path, mode):
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("PDF_API_KEY", "test")
     monkeypatch.delenv("PDF_AUDIT_HMAC_KEY", raising=False)
-    monkeypatch.delenv("PDF_AUDIT_DB_URL", raising=False)
     monkeypatch.delenv("PDF_AUDIT_DB", raising=False)
     path = tmp_path / "audit.sqlite"
     if mode == "0":

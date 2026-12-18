@@ -6,7 +6,7 @@ from services.timing import phase
 from copy import deepcopy
 from hashlib import sha256
 import json
-from services.resource_monitor import stamp
+from services.resource_monitor import receipt, stamp
 import math
 import os
 from datetime import UTC, datetime
@@ -17,6 +17,7 @@ import pymupdf as fitz
 
 from core.tw_paths import APPLICATION_FOLDER, BASE_DIR, KFS_FOLDER, TERMS_FOLDER, TOPUP_FOLDER
 from adapters.salesforce_topup import ANNEXURES, TERMS_TYPE, TOPUP_TYPE
+from services.lender_signatures import lender_coordinates
 from services.topup_filler import prepare_topup
 from models.schemas import RegionalLanguage
 from services.errors import DocumentError
@@ -34,7 +35,7 @@ LANGUAGES = ("english", *REGIONAL_LANGUAGES)
 
 def document_languages(kind):
     """Select the supported languages for the requested document family."""
-    return REGIONAL_LANGUAGES if kind == KFS_FORM_TYPE else LANGUAGES
+    return LANGUAGES if kind == APP_FORM_TYPE else REGIONAL_LANGUAGES
 
 COLUMNS = (
     "installment_no",
@@ -434,6 +435,7 @@ class TemplateManager:
         if policy not in {"0", "1"}:
             raise ValueError("REQUIRE_TEMPLATE_APPROVAL must be 0 or 1")
         self.require_approval = policy == "1"
+        self.production_lambda = False
         self.versions = {}
         self.validated_pairs = {}
         self._details = {}
@@ -525,6 +527,7 @@ class TemplateManager:
                 )
                 if kind in ANNEXURES:
                     require(mapping["template"] == pdf.name, "Annexure template mismatch")
+                    mapping["lender_coordinates"] = lender_coordinates(doc, mapping["fields"])
                     prepared = prepare_topup(doc, mapping)
                     if kind == TOPUP_TYPE:
                         data = prepared
@@ -548,23 +551,19 @@ class TemplateManager:
             if details["approvalPresent"]:
                 approval_bytes = approval.read_bytes()
                 approval_digest = sha256(approval_bytes).hexdigest()
-                record = json.loads(approval_bytes)
-                details["expiresAt"] = record["expires_at"]
-                expiry = datetime.fromisoformat(record["expires_at"])
-                if expiry.utcoffset() is None:
-                    raise ValueError("expires_at must have a timezone")
-                self.expires[kind, language, applicant_only] = expiry
-                if (
-                    not isinstance(record.get("reviewer"), str)
-                    or not record["reviewer"].strip()
-                    or record.get("mapping_sha256") != sha256(raw).hexdigest()
-                    or record.get("template_sha256") != template_digest
-                ):
+                try:
+                    expiry = receipt(
+                        approval_bytes, template_digest, sha256(raw).hexdigest(),
+                        release=self.production_lambda,
+                    )
+                except (ValueError, KeyError, TypeError, AttributeError):
                     raise DocumentError(
                         "MAPPING_NOT_VERIFIED",
                         f"Review {kind} {config.name} against its original.",
                         409,
-                    )
+                    ) from None
+                details["expiresAt"] = expiry.isoformat()
+                self.expires[kind, language, applicant_only] = expiry
                 details["approvalMatches"] = True
             self.versions[kind, language, applicant_only] = (
                 template_digest,
@@ -606,9 +605,13 @@ class TemplateManager:
     def current(self, kind, language, single):
         """Reuse this manager only while the requested files match the cached fingerprint."""
         key = kind, language, single
-        if stamp(self.paths(*key)) == self.fingerprints.get(key):
+        # Lambda validates a variant on first use. Keep it on this manager so
+        # future requests reuse the same verified bytes and mapping.
+        if key not in self.fingerprints or stamp(self.paths(*key)) == self.fingerprints[key]:
             return self
         manager = TemplateManager(self.root)
+        manager.require_approval = self.require_approval
+        manager.production_lambda = self.production_lambda
         manager.wall_now = self.wall_now
         return manager
 
@@ -628,15 +631,18 @@ class TemplateManager:
         """Return an independent copy of the default variant's field configuration."""
         return self.resolve(kind, language)[1]
 
+    def signing_areas(self, kind, language):
+        """Reuse the immutable coordinates from the exact edition used for rendering."""
+        _, mapping = self._cached_resource(kind, language)
+        return mapping["lender_coordinates"]
+
     def preload(self):
         """Inspect supported document and language combinations before reporting availability."""
-        for lang in LANGUAGES:
-            self._load(APP_FORM_TYPE, lang)
-            self._load(APP_FORM_TYPE, lang, True)
-            self._load(TOPUP_TYPE, lang)
-            self._load(TERMS_TYPE, lang)
-        for lang in REGIONAL_LANGUAGES:
-            self._load(KFS_FORM_TYPE, lang)
+        for kind in TYPES:
+            for lang in document_languages(kind):
+                self._load(kind, lang)
+                if kind == APP_FORM_TYPE:
+                    self._load(kind, lang, True)
 
     def available_document_types(self):
         """Load the resources and summarize availability by document type."""

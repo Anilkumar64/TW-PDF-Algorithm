@@ -1,4 +1,4 @@
-"""Serve only GET /health on a separate port, independently of rendering and libpq."""
+"""Serve only GET /health on a separate port, independently of rendering and audit I/O."""
 
 from uuid import uuid4
 

@@ -1,0 +1,52 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Signed TW PDF audit events for one existing Lambda execution role
+Parameters:
+  ExecutionRoleName:
+    Type: String
+    Description: Name of the existing execution role without the ARN or path
+    AllowedPattern: '[A-Za-z0-9_+=,.@-]{1,64}'
+  AuditGroupName:
+    Type: String
+    Default: /tw-pdf/audit
+    AllowedPattern: '/[A-Za-z0-9_./#-]{1,511}'
+  RetentionDays:
+    Type: Number
+    Description: Select a retention period approved by the data owner
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+Resources:
+  AuditGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Ref AuditGroupName
+      RetentionInDays: !Ref RetentionDays
+  AuditStream:
+    Type: AWS::Logs::LogStream
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Ref AuditGroup
+      LogStreamName: issuance
+  AuditWriter:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-writer'
+      Roles:
+        - !Ref ExecutionRoleName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ProbeAuditStream
+            Effect: Allow
+            Action: logs:DescribeLogStreams
+            Resource: !GetAtt AuditGroup.Arn
+          - Sid: AppendSignedAudit
+            Effect: Allow
+            Action: logs:PutLogEvents
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${AuditGroup}:log-stream:${AuditStream}'
+Outputs:
+  AuditLogGroup:
+    Value: !Ref AuditGroup
+  AuditLogStream:
+    Value: !Ref AuditStream

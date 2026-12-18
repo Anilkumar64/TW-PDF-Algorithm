@@ -21,6 +21,9 @@ def approved_root(tmp_path_factory):
     for sub in ("config", "templates"):
         shutil.copytree(base / sub, root / sub, copy_function=os.link)
     for mapping in root.rglob("*_fields.json"):
+        approval = mapping.with_name(mapping.name.replace("_fields.", "_approval."))
+        # Never overwrite a real approval via a test fixture's hard link.
+        approval.unlink(missing_ok=True)
         metadata = json.loads(mapping.read_bytes())
         record = dict(
             reviewer="synthetic test fixture",
@@ -28,9 +31,7 @@ def approved_root(tmp_path_factory):
             mapping_sha256=sha256(mapping.read_bytes()).hexdigest(),
             expires_at=(datetime.now(UTC) + timedelta(days=1)).isoformat(),
         )
-        mapping.with_name(mapping.name.replace("_fields.", "_approval.")).write_text(
-            json.dumps(record)
-        )
+        approval.write_text(json.dumps(record))
     return root
 
 
@@ -41,7 +42,7 @@ def client(tmp_path_factory, approved_root):
         env.setenv("PDF_AUDIT_ENABLED", "1")
         env.setenv("APP_ENV", "production")
         env.setenv("PDF_API_KEY", "test")
-        env.delenv("PDF_AUDIT_DB_URL", raising=False)
+        env.setenv("PDF_AUDIT_BACKEND", "local")
         env.setenv("PDF_AUDIT_DB", str(tmp_path_factory.mktemp("audit") / "events.db"))
         env.setenv("PDF_AUDIT_HMAC_KEY", "x" * 32)
         env.setattr(lifecycle, "TemplateManager", lambda: TemplateManager(approved_root))

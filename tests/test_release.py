@@ -19,8 +19,8 @@ def registry():
     ready = dict.fromkeys(REGIONAL_LANGUAGES, "READY")
     return {
         "TW_KFS": {"availability": dict(ready)},
-        "TW_TERMS": {"availability": {**ready, "english": "READY"}},
-        "TW_TOP_UP": {"availability": {**ready, "english": "READY"}},
+        "TW_TERMS": {"availability": dict(ready)},
+        "TW_TOP_UP": {"availability": dict(ready)},
         "TW_APPLICATION_FORM": {
             "availability": dict(ready),
             "applicantOnlyAvailability": dict(ready),

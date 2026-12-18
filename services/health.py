@@ -69,7 +69,8 @@ class Health:
             from services.template_manager import (
                 APP_FORM_TYPE,
                 KFS_FORM_TYPE,
-                TOPUP_TYPE, TERMS_TYPE, LANGUAGES,
+                TOPUP_TYPE,
+                TERMS_TYPE,
                 REGIONAL_LANGUAGES,
             )
 
@@ -84,7 +85,7 @@ class Health:
                 (APP_FORM_TYPE, "applicantOnlyAvailability"),
             ):
                 states = registry[kind][variant]
-                for lang in (LANGUAGES if kind in (TOPUP_TYPE, TERMS_TYPE) else REGIONAL_LANGUAGES):
+                for lang in REGIONAL_LANGUAGES:
                     if states.get(lang) != "READY":
                         info_key = (
                             "applicantOnlyResources"

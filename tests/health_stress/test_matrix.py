@@ -9,7 +9,6 @@ import sys
 import math
 import time
 
-import psycopg
 import pytest
 from harness import INTERVAL, atomic, locking_process, port
 from scripts.load import bodies
@@ -118,7 +117,7 @@ def test_07_variant(rig):
             for kind, record in details.items()
             for variant in ("availability", "applicantOnlyAvailability")
             for lang, value in record.get(variant, {}).items()
-            if value != "READY" and (kind == "TW_KFS" or lang != "english")
+            if value != "READY" and (kind, lang) != ("TW_APPLICATION_FORM", "english")
         ]
         assert down == [("TW_APPLICATION_FORM", "applicantOnlyAvailability", "hindi")]
 
@@ -203,110 +202,6 @@ def test_09_sqlite(rig):
     finally:
         holder.terminate()
         holder.wait()
-
-
-class Pg:
-    def __init__(self, rig):
-        """Prepare a temporary PostgreSQL cluster for the audit scenarios."""
-        self.r = rig
-        paths = sorted(Path("/usr/lib/postgresql").glob("*/bin/initdb"))
-        if not paths:
-            pytest.skip("PostgreSQL server binaries unavailable")
-        self.bin = paths[-1].parent
-        self.db = rig.root / "pg"
-        self.port = port()
-        self.cmd("initdb", "-D", self.db, "-U", "admin", "-A", "trust")
-        self.start()
-        self.admin = f"host=127.0.0.1 port={self.port} dbname=postgres user=admin"
-        self.sql("CREATE USER pdfservice PASSWORD 'fixturepass'")
-        self.sql("GRANT CREATE ON SCHEMA public TO pdfservice")
-        with (self.db / "pg_hba.conf").open("r+") as f:
-            orig = f.read()
-            f.seek(0)
-            f.write("host all pdfservice 127.0.0.1/32 scram-sha-256\n" + orig)
-        self.cmd("pg_ctl", "-D", self.db, "reload")
-        rig.extra["PDF_AUDIT_DB_URL"] = (
-            f"postgresql://pdfservice:fixturepass@127.0.0.1:{self.port}/postgres"
-        )
-
-    def cmd(self, *args):
-        """Run a PostgreSQL utility against the temporary cluster."""
-        subprocess.run(
-            [str(self.bin / args[0]), *args[1:]],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            check=True,
-            timeout=15,
-        )
-
-    def sql(self, s):
-        """Execute an administrative statement through the test connection."""
-        with psycopg.connect(self.admin, autocommit=True) as db:
-            db.execute(s)
-
-    def start(self):
-        """Start the cluster and wait for it to accept connections."""
-        self.cmd(
-            "pg_ctl",
-            "-D",
-            self.db,
-            "-l",
-            self.r.root / "pg.log",
-            "-o",
-            f"-h 127.0.0.1 -p {self.port} -k {self.r.root} -c max_connections=10",
-            "start",
-        )
-
-    def stop(self):
-        """Stop the temporary database with a fast shutdown."""
-        self.cmd("pg_ctl", "-D", self.db, "-m", "fast", "stop")
-
-
-@pytest.fixture
-def pg(rig):
-    """Provide a PostgreSQL instance scoped to the current test."""
-    cluster = Pg(rig)
-    yield cluster
-    cluster.stop()
-
-
-def test_10_pg_stop(rig, pg):
-    """Check audit health as PostgreSQL stops and restarts."""
-    rig.start()
-    rig.cycle(pg.stop, pg.start, A)
-
-
-def test_11_pg_hang(rig, pg):
-    """Verify that stalled database probes do not block the health endpoint."""
-    rig.start()
-    pid = int((pg.db / "postmaster.pid").read_text().splitlines()[0])
-    begin = time.monotonic()
-    try:
-        rig.cycle(
-            lambda: os.kill(pid, signal.SIGSTOP),
-            lambda: os.kill(pid, signal.SIGCONT),
-            A,
-        )
-    finally:
-        os.kill(pid, signal.SIGCONT)
-    delays = [r[2] for r in rig.samples if r[0] > begin]
-    assert max(delays) < 50
-
-
-def test_12_pg_access(rig, pg):
-    """Exercise database permission failures and subsequent recovery."""
-    rig.start()
-    rig.cycle(
-        lambda: pg.sql("ALTER USER pdfservice PASSWORD 'different'"),
-        lambda: pg.sql("ALTER USER pdfservice PASSWORD 'fixturepass'"),
-        A,
-    )
-    rig.cycle(pg.stop, pg.start, A)
-    rig.cycle(
-        lambda: pg.sql("ALTER USER pdfservice CONNECTION LIMIT 0"),
-        lambda: pg.sql("ALTER USER pdfservice CONNECTION LIMIT -1"),
-        A,
-    )
 
 
 def post(r, body):

@@ -66,13 +66,13 @@ async def ready(request: Request):
     )
 
 
-# Generate a PDF and return its bytes as a download.
+# Agreements return eSign JSON on both routes. Other documents download as PDF here.
 @app.post("/generate-pdf")
 def generate_pdf(request: Request):
     return pipeline(request, False)
 
 
-# Generate a PDF and return its Base64 representation in JSON.
+# Return eSign JSON for agreements and the standard Base64 envelope for other documents.
 @app.post("/generate-pdf-base64")
 def generate_pdf_base64(request: Request):
     return pipeline(request, True)

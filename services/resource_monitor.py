@@ -20,9 +20,17 @@ def stamp(paths):
     return tuple(result)
 
 
-def receipt(raw, template, mapping):
+def is_test_receipt(record):
+    """Recognize the repository's disposable receipts even after copying or reformatting."""
+    reviewer = " ".join(str(record.get("reviewer", "")).casefold().split())
+    return reviewer in {"fixture", "synthetic test fixture"} or record.get("test_only") is True
+
+
+def receipt(raw, template, mapping, *, release=False):
     """Verify the approval against both resource hashes and read its expiry."""
     record = json.loads(raw)
+    if release and is_test_receipt(record):
+        raise ValueError("Test approval cannot authorize a release")
     expires = datetime.fromisoformat(record["expires_at"])
     if not (
         expires.utcoffset() is not None
@@ -60,7 +68,10 @@ class ResourceMonitor:
             if json.loads(raw)["template_sha256"] != hashes[0]:
                 raise ValueError("template_sha256 mismatch")
             if self.manager.require_approval or present[2]:
-                expires = receipt(approval.read_bytes(), *hashes)
+                expires = receipt(
+                    approval.read_bytes(), *hashes,
+                    release=getattr(self.manager, "production_lambda", False),
+                )
                 details["approvalMatches"] = True
                 details["expiresAt"] = expires.isoformat()
             if hashes != self.manager.validated_pairs.get(key):

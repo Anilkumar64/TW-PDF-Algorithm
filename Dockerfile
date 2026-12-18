@@ -1,8 +1,8 @@
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_ENV=production HOST=0.0.0.0 PORT=8000 HEALTH_PORT=8001 PATH="/opt/venv/bin:$PATH"
 FROM base AS builder
-COPY requirements.lock /tmp/requirements.lock
-RUN python -m venv /opt/venv && pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock
+COPY requirements.lock requirements-lambda.lock /tmp/
+RUN python -m venv /opt/venv && pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock -r /tmp/requirements-lambda.lock
 FROM base
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv

@@ -5,9 +5,10 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import re
 
+from adapters import topup_annexure
 from adapters.salesforce_common import blank, get, invalid, scalar
 from models.kfs_schema import calendar_date, money_input
-from services.errors import DocumentError
+from services.errors import DocumentError, ErrorDetail
 from settings import MAX_DATA_KEYS
 
 TOPUP_TYPE = "TW_TOP_UP"
@@ -17,6 +18,14 @@ TOPUP_DOCUMENT = "TWO_WHEELER_TOPUP_LOAN_Annexure"
 TERMS_TYPE = "TW_TERMS"
 TERMS_DOCUMENT = "TWO_WHEELER_LOAN__ANNEXURE"
 ANNEXURES = {TOPUP_TYPE: TOPUP_DOCUMENT, TERMS_TYPE: TERMS_DOCUMENT}
+DIRECT_ANNEXURES = {
+    topup_annexure.DOCUMENT: TOPUP_TYPE,
+    "TWO_WHEELER_ANNEXURE": TERMS_TYPE,
+    "two_wheller_annexure": TERMS_TYPE,  # Exact Salesforce spelling.
+    "TWO_WHELLER_ANNEXURE": TERMS_TYPE,
+}
+ANNEXURE_SELECTORS = {name: kind for kind, name in ANNEXURES.items()}
+ANNEXURE_SELECTORS.update(DIRECT_ANNEXURES)
 SIGNATURE_KEYS = {"borrowerSignatureBase64", "coBorrowerSignatureBase64"}
 
 
@@ -29,6 +38,7 @@ class AnnexureRequest:
     recordId: str | None
     data: dict
     formType: str
+    direct_fees: bool = False
 
 
 def identifier(value, path):
@@ -38,6 +48,31 @@ def identifier(value, path):
     ):
         invalid(f"{path} must be a valid identifier.")
     return value
+
+
+def validate_issuance(req):
+    """Require the actual borrower and sanctioned amount on both public annexure routes."""
+    name_path = (
+        "borrowerDetails.name"
+        if req.formType == TERMS_TYPE and not req.direct_fees
+        else "borrowerDetails.applicantName"
+    )
+    amount_path = topup_annexure.AMOUNT if req.direct_fees else "loanDetails.loanAmount"
+    name = get(req.data, name_path)
+    errors = []
+    if (
+        not isinstance(name, str)
+        or name.strip().casefold() in {"na", "n/a", "null", "none"}
+        or not any(c.isalpha() for c in name)
+    ):
+        errors.append(ErrorDetail(f"{name_path} requires a borrower name.", "REQUIRED_FIELD_MISSING", name_path))
+    try:
+        # Both maps print this exact field. A requested amount is a different disclosure.
+        money_input(get(req.data, amount_path))
+    except ValueError:
+        errors.append(ErrorDetail(f"{amount_path} requires a numeric amount.", "INVALID_FINANCIAL_DATA", amount_path))
+    if errors:
+        raise DocumentError("INVALID_REQUEST", errors[0], errors=errors)
 
 
 def annexure(body, query_languages, trace_id, supported, kind):
@@ -63,13 +98,24 @@ def annexure(body, query_languages, trace_id, supported, kind):
         not requested
         or any(not isinstance(v, str) for v in choices)
         or len({v.strip().lower() for v in choices}) != 1
-        or requested[0].strip().lower() not in supported
     ):
         raise DocumentError(
             "UNSUPPORTED_LANGUAGE",
             "Supply one supported metadata.PreferredLanguage for the annexure.",
         )
-    if meta.get("currency") != "INR":
+    language = requested[0].strip().lower()
+    if language not in supported:
+        raise DocumentError(
+            "UNSUPPORTED_LANGUAGE",
+            ErrorDetail(
+                "Unsupported language. Set metadata.PreferredLanguage to a supported regional language.",
+                "UNSUPPORTED_LANGUAGE",
+                "metadata.PreferredLanguage",
+            ),
+        )
+    selector = meta.get("documentType")
+    direct = isinstance(selector, str) and DIRECT_ANNEXURES.get(selector) == kind
+    if meta.get("currency", "INR" if direct else None) != "INR":
         invalid("metadata.currency must be INR.")
     pending = [body]
     size = 0
@@ -94,15 +140,18 @@ def annexure(body, query_languages, trace_id, supported, kind):
                 raise DocumentError(
                     "REQUEST_TOO_LARGE", "Field exceeds size limit.", 413
                 )
+    if direct:
+        body = topup_annexure.normalize(body)
     record = meta.get("loanApplicationId") or scalar(
-        body, "applicationDetails.opportunityId"
+        body, "metadata.opportunityId" if direct else "applicationDetails.opportunityId"
     )
     return AnnexureRequest(
-        requested[0].strip().lower(),
+        language,
         identifier(meta.get("requestId"), "metadata.requestId") or trace_id,
         identifier(record, "Loan application ID"),
         body,
         kind,
+        direct_fees=direct,
     )
 
 
