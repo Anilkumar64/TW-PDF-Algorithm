@@ -1,24 +1,41 @@
-"""Check the two-field eSign contract against the actual returned PDF."""
+"""Check both agreement response formats against the actual returned PDF."""
 
 from base64 import b64decode
 from contextlib import contextmanager
 from hashlib import sha256
+import json
 
 import pymupdf as pdf
+
+
+def agreement_coordinates(response):
+    """Read the lender rectangles from the contract for the requested route."""
+    header = "x-signature-coordinates-base64"
+    if response.request.url.path == "/generate-pdf":
+        return json.loads(b64decode(response.headers[header], validate=True).decode("utf-8"))
+    assert header not in response.headers
+    return response.json()["coordinates"]
 
 
 @contextmanager
 def open_agreement(response):
     """Read the response as a downstream eSign client using bottom-left PDF points."""
     assert response.status_code == 200, response.text[:200]
-    assert response.headers["content-type"] == "application/json"
-    assert "content-disposition" not in response.headers
-    body = response.json()
-    assert set(body) == {"base64Data", "coordinates"}
-    data = b64decode(body["base64Data"], validate=True)
+    if response.request.url.path == "/generate-pdf":
+        assert response.headers["content-type"] == "application/pdf"
+        assert response.headers["content-disposition"].startswith('attachment; filename="')
+        data = response.content
+    else:
+        assert response.request.url.path == "/generate-pdf-base64"
+        assert response.headers["content-type"] == "application/json"
+        assert "content-disposition" not in response.headers
+        body = response.json()
+        assert set(body) == {"base64Data", "coordinates"}
+        data = b64decode(body["base64Data"], validate=True)
+    assert data.startswith(b"%PDF-")
     assert sha256(data).hexdigest() == response.headers["x-pdf-sha256"]
     with pdf.open(stream=data, filetype="pdf") as doc:
-        coordinates = body["coordinates"]
+        coordinates = agreement_coordinates(response)
         assert isinstance(coordinates, list) and len(coordinates) == 2
         assert [area["pageNumber"] for area in coordinates] == [
             page.number + 1 for page in doc if page.search_for("Authorised Signatory/ies")

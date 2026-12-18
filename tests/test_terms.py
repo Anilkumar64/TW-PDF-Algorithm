@@ -312,6 +312,7 @@ def test_annexure_minimum(client, language, fixture, name, path):
     body = {"metadata": metadata}
     response = client.post(path, json=body)
     fields = {item["field"] for item in response.json()["errorDetails"]}
+    assert "x-signature-coordinates-base64" not in response.headers
     assert fields == {"borrowerDetails." + name, "loanDetails.loanAmount"}
     assert (
         response.status_code == 422 and response.json()["requestId"] == "issuance-test"

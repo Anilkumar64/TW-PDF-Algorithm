@@ -105,6 +105,11 @@
             "key": "Content-Type",
             "value": "application/json",
             "type": "text"
+          },
+          {
+            "key": "Accept",
+            "value": "application/pdf",
+            "type": "text"
           }
         ],
         "body": {
@@ -115,7 +120,8 @@
               "language": "json"
             }
           }
-        }
+        },
+        "description": "Open Body to see the PDF. In the response Headers, decode X-Signature-Coordinates-Base64 once to read the JSON array of two signing areas. To receive the full agreement as JSON, use /generate-pdf-base64."
       }
     },
     {
@@ -133,6 +139,11 @@
             "key": "Content-Type",
             "value": "application/json",
             "type": "text"
+          },
+          {
+            "key": "Accept",
+            "value": "application/pdf",
+            "type": "text"
           }
         ],
         "body": {
@@ -143,7 +154,8 @@
               "language": "json"
             }
           }
-        }
+        },
+        "description": "Open Body to see the PDF. In the response Headers, decode X-Signature-Coordinates-Base64 once to read the JSON array of two signing areas. To receive the full agreement as JSON, use /generate-pdf-base64."
       }
     }
   ]

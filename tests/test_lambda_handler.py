@@ -76,6 +76,7 @@ def test_documents_in_one_warm_environment(invoke):
     response = invoke("/generate-pdf", json.loads((fixtures / "kfs.json").read_text()))
     assert response["statusCode"] == 200
     assert response["headers"]["content-type"] == "application/pdf"
+    assert "x-signature-coordinates-base64" not in response["headers"]
     assert response["isBase64Encoded"]
     with pymupdf.open(stream=base64.b64decode(response["body"], validate=True)) as pdf:
         assert len(pdf) > 0
@@ -88,6 +89,7 @@ def test_documents_in_one_warm_environment(invoke):
         response = invoke("/generate-pdf-base64", payload)
         assert response["statusCode"] == 200
         assert not response["isBase64Encoded"]
+        assert "x-signature-coordinates-base64" not in response["headers"]
         body = json.loads(response["body"])
         assert name in body["fileName"]
         with pymupdf.open(
@@ -137,25 +139,39 @@ def test_lazy_templates_and_complete_health(invoke, monkeypatch):
 
 
 @pytest.mark.parametrize("fixture", ["terms", "topup-english-charges"])
-def test_annexure_across_warm_requests(invoke, fixture):
+@pytest.mark.parametrize("rest", [True, False])
+def test_annexure_across_warm_requests(invoke, fixture, rest):
     """Exercise both consent footers and check that customer names never carry over."""
     payload = json.loads((FIXTURES / f"{fixture}.json").read_text())
     payload["metadata"].update(PreferredLanguage="telugu", loanApplicationId="006TEST")
-    for name, path, rest in [
-        ("Asha Rao", "/generate-pdf", True),
-        ("Kiran Devi", "/generate-pdf-base64", False),
+    for name, path in [
+        ("Asha Rao", "/generate-pdf"),
+        ("Kiran Devi", "/generate-pdf-base64"),
     ]:
         payload["customerAcceptance"]["customerName"] = name
         response = invoke(path, payload, language=None, rest=rest)
         assert response["statusCode"] == 200
-        assert response["headers"]["content-type"] == "application/json"
-        assert not response["isBase64Encoded"]
-        body = json.loads(response["body"])
-        assert set(body) == {"base64Data", "coordinates"}
-        assert [area["pageNumber"] for area in body["coordinates"]] == (
+        headers = response["headers"]
+        if path == "/generate-pdf":
+            assert headers["content-type"] == "application/pdf"
+            label = "Terms_Conditions" if fixture == "terms" else "Top_Up_Terms_Conditions"
+            assert headers["content-disposition"] == f'attachment; filename="006TEST_{label}_Telugu.pdf"'
+            # API Gateway decodes the Lambda transport body before returning the PDF.
+            assert response["isBase64Encoded"]
+            encoded = response["body"]
+            areas = json.loads(base64.b64decode(headers["x-signature-coordinates-base64"], validate=True))
+        else:
+            assert headers["content-type"] == "application/json"
+            assert not response["isBase64Encoded"]
+            assert "x-signature-coordinates-base64" not in headers
+            body = json.loads(response["body"])
+            assert set(body) == {"base64Data", "coordinates"}
+            encoded = body["base64Data"]
+            assert body["coordinates"] == areas
+        assert [area["pageNumber"] for area in areas] == (
             [8, 11] if fixture == "terms" else [9, 12]
         )
-        with pymupdf.open(stream=base64.b64decode(body["base64Data"], validate=True)) as doc:
+        with pymupdf.open(stream=base64.b64decode(encoded, validate=True)) as doc:
             for page in doc:
                 footer = page.get_text(clip=(24, 786, 190, 837), sort=True)
                 assert f"Customer Name: {name}" in " ".join(footer.split())

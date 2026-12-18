@@ -2,7 +2,7 @@
 
 Salesforce sends a loan application, Key Facts Statement (KFS), standard T&C annexure or Top-Up annexure as JSON. This Python service selects a regional PDF template, places the supplied values, verifies the result and returns the document in the same HTTP request. In production, the service commits a signed audit event before releasing the PDF.
 
-For KFS and Digital Application forms, the URL selects PDF bytes or Base64 JSON. Standard and Top-Up T&C select their language in metadata and return the same [eSign JSON](#agreement-response-for-esign) on both routes.
+The URL selects a PDF download or a Base64 JSON response for all four document types. Standard and Top-Up T&C select their language in metadata and include [lender signing coordinates](#agreement-response-for-esign) in both formats.
 
 [Run locally](#run-locally) · [API contract](#api-contract) · [Trace a request](#trace-a-request) · [Change a field](#change-a-field) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Tests](#tests) · [Deployment](#deployment)
 
@@ -101,14 +101,26 @@ unset PDF_API_KEY
 |---|---|---|
 | `GET /health` | Public | Cached dependency status and reasons. HTTP 200 for UP, 503 for DOWN. |
 | `GET /ready` | `X-API-Key` | Status plus release, audit flag, document availability and resource details. |
-| `POST /generate-pdf` | `X-API-Key` | Agreements return eSign JSON. KFS and applications return PDF bytes with an attachment filename. |
+| `POST /generate-pdf` | `X-API-Key` | PDF bytes with an attachment filename. Agreements also include the `X-Signature-Coordinates-Base64` response header. |
 | `POST /generate-pdf-base64` | `X-API-Key` | Agreements return eSign JSON. KFS and applications return JSON with `pdfBase64` and document metadata. |
 
 For Salesforce or Postman, send `Content-Type: application/json` and the service key in `X-API-Key`. Use **Body → raw → JSON** in Postman and paste a complete fixture. KFS and Digital Application forms can use `?language=hindi`.
 
 ### Agreement response for eSign
 
-**Client migration required.** Both POST routes return HTTP 200 with `Content-Type: application/json` for standard and Top-Up T&C, including the direct and nested fee formats. Update clients that previously downloaded agreement bytes or read `pdfBase64`. A successful response has exactly two keys. This Telugu Top-Up example abbreviates the Base64 string.
+**PDF download.** For standard and Top-Up T&C, `POST /generate-pdf` returns the original PDF bytes as `application/pdf`. In Postman, open the response **Body** to view the PDF and **Headers** to copy `X-Signature-Coordinates-Base64`. Decode that header once as standard Base64 and parse the UTF-8 JSON array. It contains the same two rectangles shown under `coordinates` below. This Python example reads both from a successful HTTP response.
+
+```python
+import base64
+import json
+
+response.raise_for_status()
+pdf = response.content
+header = response.headers["X-Signature-Coordinates-Base64"]
+coordinates = json.loads(base64.b64decode(header, validate=True))
+```
+
+**JSON download.** Clients expecting an agreement JSON body should use `POST /generate-pdf-base64` with the same request payload. Both direct and nested fee requests return these two keys. This Telugu Top-Up example abbreviates the PDF.
 
 ```json
 {
@@ -180,7 +192,7 @@ Include `metadata.currency = "INR"` in this format.
 curl --fail-with-body --silent --show-error \
   -H "X-API-Key: $PDF_API_KEY" -H 'Content-Type: application/json' \
   --data-binary @tests/fixtures/topup-english-charges.json \
-  "$BASE/generate-pdf" -o "$OUT/topup.json"
+  "$BASE/generate-pdf-base64" -o "$OUT/topup.json"
 python - "$OUT/topup.json" <<'PY'
 import base64, json, pathlib, sys
 
@@ -403,7 +415,7 @@ Use **synthetic data only** on this test service. Its PDF audit trail is disable
 1. Import the [Render Postman collection](tests/postman/TW-Render.postman_collection.json). Check that the host is `python-server-saleforce.onrender.com` before entering your key.
 2. Set the local value of the collection variable `PDF_API_KEY` to the test service's key. Keep the shared value blank.
 3. Run **Health** and **Readiness and audit status**. Both should return HTTP 200. Check that `/ready` shows the expected `release`, `auditEnabled: false` and four ready document types.
-4. Send the four Hindi examples. KFS and the co-applicant application return PDF bytes. Each agreement returns `base64Data` and two signing rectangles in `coordinates`.
+4. Send the four Hindi examples. All four return PDF bytes. Both agreements include the `X-Signature-Coordinates-Base64` response header. To receive the PDF and coordinates as JSON, change the agreement URL to `/generate-pdf-base64`.
 
 To reproduce this setup, configure the Render Docker service with `APP_ENV=development`, `PDF_AUDIT_ENABLED=0` and a private `PDF_API_KEY`. Set the Docker command to `env -u HEALTH_PORT python server.py` and the health check path to `/health`. This keeps the health and PDF routes on the same public port. The separate listener on port 8001 serves only `/health`.
 
@@ -415,7 +427,7 @@ Run `python scripts/build_lambda.py` from the service root with Python 3.12 and 
 
 1. Upload the ZIP to a Python 3.12 **x86_64** function. Set the [handler](lambda_handler.py) to `lambda_handler.handler`.
 2. Set `APP_ENV=production`, `PDF_AUDIT_ENABLED=1`, `PDF_SERVICE_RELEASE`, `PDF_API_KEY`, `PDF_AUDIT_KEY_ID` and an independent `PDF_AUDIT_HMAC_KEY`. Use at least 32 random bytes per key. Configure the [CloudWatch audit stream](LAMBDA_RELEASE.md#2-choose-the-audit-store) or explicitly select the S3 journal. Keep credentials outside the archive.
-3. Connect `GET /health`, `GET /ready`, `POST /generate-pdf` and `POST /generate-pdf-base64` to this function using Lambda proxy integration. Both HTTP API payload 2.0 and REST API proxy events are supported. For REST API, configure [binary media types](https://docs.aws.amazon.com/apigateway/latest/developerguide/lambda-proxy-binary-media.html) for `application/pdf` and send `Accept: application/pdf` for KFS and application downloads. Request `application/json` for agreements on either route.
-4. Deploy the API stage. Verify `/health`, then call `/ready` and both POST routes with `X-API-Key`. Check binary PDF and `pdfBase64` for KFS and applications. For both agreements verify `base64Data` and two signing areas on both routes. Check that the selected audit store has a matching signed record for each generated document.
+3. Connect `GET /health`, `GET /ready`, `POST /generate-pdf` and `POST /generate-pdf-base64` to this function using Lambda proxy integration. Both HTTP API payload 2.0 and REST API proxy events are supported. For REST API, configure [binary media types](https://docs.aws.amazon.com/apigateway/latest/developerguide/lambda-proxy-binary-media.html) for `application/pdf`. Use `Accept: application/pdf` on the PDF route and `Accept: application/json` on the Base64 route.
+4. Deploy the API stage. Verify `/health`, then call `/ready` and both POST routes with `X-API-Key`. Check PDF downloads for all four document types and `pdfBase64` for KFS and application JSON. For each agreement compare the two decoded header rectangles with `coordinates` from the JSON route. Check that the selected audit store has a matching signed record for each generated document.
 
 The first PDF invocation loads only the requested edition. Warm invocations reuse verified template bytes and copy the field map for each request. Health and readiness probes check the complete registry when due. The [Lambda runtime](api/lambda_runtime.py) checks remaining time before processing, before rendering, before recording success and after the write. It returns HTTP 504 for insufficient budget. The handler checks the budget before importing the PDF stack. It reserves three seconds on a cold worker and one second on a warm worker, with longer reserves before remote writes. Early admission failures log `lambda_admission_timeout` before any document processing or durable write. Probes recheck the audit store after a failed write and after confirmed delivery resumes. An operation already running can still reach the AWS timeout. Set the function and gateway deadlines using measured cold-start and rendering times.

@@ -64,7 +64,7 @@ class SignatureCoordinate(BaseModel, frozen=True):
 
 
 class AgreementResponse(BaseModel):
-    """Both agreement routes return the document and exactly two lender signing areas."""
+    """The Base64 route returns the agreement and exactly two lender signing areas."""
 
     base64Data: str
     coordinates: tuple[SignatureCoordinate, SignatureCoordinate]

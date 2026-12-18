@@ -17,7 +17,7 @@ import uuid
 from anyio import from_thread
 from fastapi.responses import JSONResponse, Response
 
-from adapters.salesforce_topup import ANNEXURES
+from adapters.salesforce_topup import ANNEXURES, TERMS_TYPE, TOPUP_TYPE
 from api.lambda_runtime import check_deadline
 from api.validation import read_body, validate_request
 from models.schemas import AgreementResponse, GeneratePdfBase64Response
@@ -54,13 +54,17 @@ def authorized(request):
 
 
 def download_name(req, request_id, applicant_only):
-    """Name KFS and application downloads using a validated reference."""
+    """Name the requested document using a validated reference and language."""
     reference = req.recordId or request_id
     if req.formType == "TW_APPLICATION_FORM":
         label = "Application_Applicant" if applicant_only else "Application_Joint"
         case_id = req.data.get("case_id")
         if isinstance(case_id, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}", case_id):
             reference = case_id
+    elif req.formType == TERMS_TYPE:
+        label = "Terms_Conditions"
+    elif req.formType == TOPUP_TYPE:
+        label = "Top_Up_Terms_Conditions"
     else:
         label = "KFS"
     return f"{reference}_{label}_{req.language.title()}.pdf"
@@ -234,13 +238,33 @@ def pipeline(request, as_json):
         pdf_headers = {**headers, "X-PDF-SHA256": event["pdf_sha256"],
                        "X-Template-SHA256": event["template_sha256"],
                        "X-Mapping-SHA256": event["mapping_sha256"]}
-        if req.formType in ANNEXURES:
+        coordinates = (
+            manager.signing_areas(req.formType, req.language)
+            if req.formType in ANNEXURES else None
+        )
+        if not as_json:
+            if coordinates is not None:
+                # The body stays a standalone PDF. Encode only the two signing rectangles.
+                areas = json.dumps(
+                    [area.model_dump() for area in coordinates], separators=(",", ":")
+                ).encode("utf-8")
+                pdf_headers["X-Signature-Coordinates-Base64"] = base64.b64encode(areas).decode("ascii")
+            filename = download_name(req, request_id, applicant_only)
+            response = Response(
+                pdf,
+                media_type="application/pdf",
+                headers={
+                    **pdf_headers,
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                },
+            )
+        elif coordinates is not None:
             result = AgreementResponse(
                 base64Data=base64.b64encode(pdf).decode("ascii"),
-                coordinates=manager.signing_areas(req.formType, req.language),
+                coordinates=coordinates,
             )
             response = JSONResponse(result.model_dump(mode="json"), headers=pdf_headers)
-        elif as_json:
+        else:
             result = GeneratePdfBase64Response(
                 requestId=request_id,
                 language=req.language,
@@ -252,16 +276,6 @@ def pipeline(request, as_json):
                 pdfBase64=base64.b64encode(pdf).decode("ascii"),
             )
             response = JSONResponse(result.model_dump(), headers=pdf_headers)
-        else:
-            filename = download_name(req, request_id, applicant_only)
-            response = Response(
-                pdf,
-                media_type="application/pdf",
-                headers={
-                    **pdf_headers,
-                    "Content-Disposition": f'attachment; filename="{filename}"',
-                },
-            )
         if on_lambda:
             check_deadline(request.scope["aws.context"], started, reserve_ms=3000 if remote else 1000)
         required_write(200)

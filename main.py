@@ -66,7 +66,7 @@ async def ready(request: Request):
     )
 
 
-# Agreements return eSign JSON on both routes. Other documents download as PDF here.
+# Download a PDF. Agreements carry their signing areas in a separate response header.
 @app.post("/generate-pdf")
 def generate_pdf(request: Request):
     return pipeline(request, False)

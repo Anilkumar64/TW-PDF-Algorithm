@@ -88,19 +88,25 @@ def audit_record(db, response, seen):
     return record
 
 
-def verify_pdf(pdf, response, audit, spec, manager, rest, name):
+def verify_pdf(pdf, response, audit, spec, manager, binary, name):
     """Reopen the serialized bytes and compare selected fields, provenance and format."""
     kind, language, single = spec
     headers = response["headers"]
     agreement = kind in ("TW_TOP_UP", "TW_TERMS")
-    binary = rest and not agreement
     check(response["isBase64Encoded"] == binary, "Gateway binary flag mismatch")
     obj = None if binary else json.loads(response["body"])
-    if agreement:
+    header = "x-signature-coordinates-base64"
+    check((header in headers) == (binary and agreement), "Unexpected signing header state")
+    if binary:
+        encoded = response["body"]
+        if agreement:
+            areas = json.loads(b64decode(headers[header], validate=True).decode("utf-8"))
+    elif agreement:
         check(set(obj) == {"base64Data", "coordinates"}, "Unexpected agreement envelope")
         encoded = obj["base64Data"]
+        areas = obj["coordinates"]
     else:
-        encoded = response["body"] if binary else obj["pdfBase64"]
+        encoded = obj["pdfBase64"]
     data = b64decode(encoded, validate=True)
     check(
         headers["content-type"].startswith(
@@ -145,8 +151,7 @@ def verify_pdf(pdf, response, audit, spec, manager, rest, name):
             "Wrong size",
         )
         if agreement:
-            areas = obj["coordinates"]
-            check(len(areas) == 2, "Expected two eSign areas")
+            check(isinstance(areas, list) and len(areas) == 2, "Expected two eSign areas")
             for area in areas:
                 check(
                     set(area) == {"pageNumber", "llx", "lly", "urx", "ury"}
@@ -293,7 +298,7 @@ def exercise(invoke, manager, report, pymupdf, pdf_dir=None):
                         "Input mismatch",
                     )
                     pages, data = verify_pdf(
-                        pymupdf, response, audit, spec, manager, rest, name
+                        pymupdf, response, audit, spec, manager, route == "/generate-pdf", name
                     )
                     if pdf_dir and rest:
                         variant = (

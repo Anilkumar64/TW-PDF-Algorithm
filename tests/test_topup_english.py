@@ -8,7 +8,7 @@ import pymupdf as pdf
 import pytest
 from starlette.requests import Request
 
-from agreement_checks import open_agreement
+from agreement_checks import agreement_coordinates, open_agreement
 from api.validation import validate
 from core.tw_paths import BASE_DIR, JOURNEY
 from services.template_manager import TemplateManager, REGIONAL_LANGUAGES
@@ -382,7 +382,7 @@ def test_topup_api(client, language, path):
     assert response.headers["X-Template-SHA256"] == config["template_sha256"]
     with open_agreement(response) as doc:
         if language == "telugu":
-            assert response.json()["coordinates"] == [
+            assert agreement_coordinates(response) == [
                 {"pageNumber": 9, "lly": 119, "llx": 320, "urx": 532, "ury": 197},
                 {"pageNumber": 12, "lly": 492, "llx": 305, "urx": 554, "ury": 570},
             ]
@@ -566,6 +566,6 @@ def test_direct_annexure_independent_sources(client, selector, kind):
     response = client.post("/generate-pdf", json=body)
     with open_agreement(response) as doc:
         assert len(doc) == mapping["page_count"]
-        assert [area["pageNumber"] for area in response.json()["coordinates"]] == (
+        assert [area["pageNumber"] for area in agreement_coordinates(response)] == (
             [8, 11] if kind == "TW_TOP_UP" else [7, 10]
         )
