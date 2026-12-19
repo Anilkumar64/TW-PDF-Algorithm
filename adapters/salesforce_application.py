@@ -126,7 +126,7 @@ def application(body):
         if value is not None:
             if not isinstance(value, str):
                 invalid("Expected text for a Salesforce checkbox option.")
-            value = value.lower().replace("_", " ")
+            value = " ".join(value.lower().replace("_", " ").split())
             data[key] = {"purchase of two wheeler": "two wheeler purchase"}.get(
                 value, value
             )

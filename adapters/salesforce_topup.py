@@ -6,6 +6,7 @@ import re
 
 from adapters import topup_annexure
 from adapters.salesforce_common import blank, get, gross_fee, invalid, scalar
+from core.formatting import ungroup_currency
 from models.kfs_schema import calendar_date, currency_input, money_input
 from services.errors import DocumentError, ErrorDetail
 from settings import MAX_DATA_KEYS
@@ -69,7 +70,7 @@ def validate_issuance(req):
         # Both maps print this exact field. A requested amount is a different disclosure.
         amount = get(req.data, amount_path)
         if amount is not None:
-            currency_input(amount)
+            currency_input(ungroup_currency(amount))
     except ValueError:
         errors.append(ErrorDetail(f"{amount_path} requires a numeric amount.", "INVALID_FINANCIAL_DATA", amount_path))
     if errors:
@@ -226,7 +227,7 @@ def resolve(body, field, *, standard=False):
         if kind == "rate":
             return money_input(value)
         if kind == "currency" or (kind == "disclosure" and not isinstance(value, str)):
-            return currency_input(value)
+            return currency_input(ungroup_currency(value))
         if kind == "city_tick" and isinstance(value, str):
             return value.title()
         if type(value) not in (int, str):

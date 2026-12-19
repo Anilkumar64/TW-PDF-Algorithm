@@ -1,8 +1,10 @@
 """Compose approved vector regions and validated Salesforce data in request-local documents."""
 
 import pymupdf as fitz
+from adapters.kfs_values import currency_text
 from models.kfs_schema import SalesforceKfsRequest
-from services.timing import phase
+from services.timing import checkpoint, phase
+from services.kfs_supplement import append_disclosures, populate_static
 from services.errors import DocumentError
 from services.pdf_filler import display, populate
 from services.pdf_validator import Manifest, validate_output
@@ -82,6 +84,7 @@ def _compose_repayment_schedule(doc, original, rows, table, manifest, note_field
     for i, (start, end) in enumerate(slices):
         top = body.y0
         if i:
+            checkpoint()
             page = doc.new_page(
                 pno=source + i, width=bounds.width, height=bounds.height
             )
@@ -135,8 +138,17 @@ def fill_kfs(req, templates):
     manifest = Manifest()
     table = mapping["repayment_table"]
     rows = build_schedule_rows(req.repaymentSchedule, table["columns"])
-    values = req.data.model_dump(exclude_unset=True)
-    if isinstance(req, SalesforceKfsRequest):
+    # An empty Salesforce schedule gets one visible placeholder, never a fake instalment.
+    if not rows and isinstance(req, SalesforceKfsRequest):
+        rows = [["NA"] * len(table["columns"])]
+    salesforce = isinstance(req, SalesforceKfsRequest)
+    values = req.data.copy() if salesforce else req.data.model_dump(exclude_unset=True)
+    if salesforce:
+        # Format each mapped source once, even when the APR page repeats it.
+        monetary = {field.get("source", key) for key, field in mapping["fields"].items()
+                    if field.get("format") == "currency"}
+        for key in monetary & values.keys():
+            values[key] = currency_text(values[key])
         # Apply the explicit-null policy to request-local field specs, including
         # repeated disclosures and the notes field on the final schedule page.
         null_sources = {key for key, value in values.items() if value is None}
@@ -171,7 +183,13 @@ def fill_kfs(req, templates):
                 page = doc[field["page"] - 1]
                 page.add_redact_annot(field["placeholder_rect"], fill=False)
                 page.apply_redactions(images=0, graphics=0)
-        populate(doc, {**mapping, "fields": static}, values, manifest, financial=True)
+        local = {**mapping, "fields": static}
+        additional = []
+        if salesforce:
+            additional = list(req.supplement)
+            populate_static(doc, local, values, manifest, additional)
+        else:
+            populate(doc, local, values, manifest, financial=True)
         final, dy = _compose_repayment_schedule(
             doc, original, rows, table, manifest, notes, req.language
         )
@@ -184,9 +202,12 @@ def fill_kfs(req, templates):
             for k, v in notes.items()
         }
         before = len(manifest.entries)
-        populate(doc, {**mapping, "fields": shifted}, values, manifest, financial=True)
+        populate(doc, {**mapping, "fields": shifted}, values, manifest, financial=not salesforce)
         for entry in manifest.entries[before:]:
             entry.final_page = True
+        append_disclosures(doc, mapping, additional, manifest)
+        if additional and "ADDITIONAL_DISCLOSURES" not in req.warnings:
+            req.warnings.append("ADDITIONAL_DISCLOSURES")
         result = doc.tobytes(garbage=4, deflate=True, no_new_id=True)
         count = validate_output(
             result, original, manifest, rows, table, req.repaymentSchedule

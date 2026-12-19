@@ -5,7 +5,6 @@ from copy import deepcopy
 import pytest
 
 from adapters.salesforce_kfs import co_borrower_disclosures, kfs
-from services.errors import DocumentError
 from test_service import payload
 
 
@@ -25,14 +24,15 @@ def test_co_borrower_fallback(alias, empty):
 
 @pytest.mark.parametrize("reverse", [False, True])
 def test_conflicting_webtop_aliases(reverse):
-    """Reject conflicting identifiers even when the envelope order changes."""
+    """Metadata wins even when the envelope order changes."""
     body = payload("kfs", "hindi")
     body["metadata"]["webtopId"] = "0012"
     body["applicationDetails"]["webtopId"] = "12"
     if reverse:
         body = dict(reversed(body.items()))
-    with pytest.raises(DocumentError, match="Conflicting Salesforce"):
-        kfs(body, "req", "hindi")
+    result = kfs(body, "req", "hindi")
+    assert result["data"]["webtop_no"] == "0012"
+    assert result["warnings"] == []
 
 
 @pytest.mark.parametrize("primary", [None, "", "  ", "0012"])

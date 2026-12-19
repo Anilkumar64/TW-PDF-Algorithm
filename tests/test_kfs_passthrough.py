@@ -241,7 +241,7 @@ def test_net_fee_cells_without_net_amounts(client, language, route):
 @pytest.mark.parametrize(
     "path,value",
     [
-        ("loanDetails.loanAmount", "nonnumeric"),
+        ("loanDetails.loanAmount", "1,23.00"),
         ("loanDetails.loanTenureMonths", True),
         ("repaymentSchedule.totalInterest", "Infinity"),
         ("repaymentSchedule.totalPrincipal", "NaN"),
@@ -250,22 +250,27 @@ def test_net_fee_cells_without_net_amounts(client, language, route):
         ("loanDetails.interestRateType", "Floating"),
         ("loanDetails.repaymentFrequency", "Weekly"),
         ("loanDetails.repaymentDueDay", 22),
-        ("aprCalculation.additionalAnnualPercentageRate", 0.1),
+        ("aprCalculation.additionalAnnualPercentageRate", "invalid"),
         ("feeAndCharges.gstRate", "NaN"),
         ("feeAndCharges.feeChargesGST", "invalid"),
         ("feeAndCharges.additionalProcessingFee", {"grossAmount": "NaN"}),
         ("feeAndCharges.processingFee", {"grossAmount": True}),
-        ("feeAndCharges.unknownFee", {"grossAmount": 10}),
-        ("repaymentSchedule.installments", []),
+        ("feeAndCharges.unknownFee", {"grossAmount": "invalid"}),
+        ("repaymentSchedule.installments", [False]),
         ("metadata.currency", "USD"),
     ],
 )
-def test_invalid_input(client, route, path, value):
-    """Check error responses for invalid values at specific payload paths."""
+def test_passthrough_and_malformed_shapes(client, route, path, value):
+    """Only malformed mapped cell types and malformed rows prevent rendering."""
     b = irregular("hindi", 1)
     section, field = path.split(".")
     b[section][field] = value
     response = client.post(route, params={"language": "hindi"}, json=b)
+    if path not in {"loanDetails.loanTenureMonths", "repaymentSchedule.totalInstallments",
+                    "repaymentSchedule.installments"}:
+        assert read_result(response, route).startswith(b"%PDF-")
+        assert "X-KFS-Financial-Status" not in response.headers
+        return
     assert response.status_code == 422
     error = response.json()
     assert (
@@ -275,14 +280,18 @@ def test_invalid_input(client, route, path, value):
 
 @pytest.mark.parametrize("route", ROUTES)
 def test_limits(client, route):
-    """Reject oversized schedules and missing loan amounts on each route."""
-    for body in (irregular("hindi", MAX_KFS_ROWS + 1), irregular("hindi", 1)):
-        body["repaymentSchedule"]["totalInstallments"] = 1
-        if len(body["repaymentSchedule"]["installments"]) == 1:
-            del body["loanDetails"]["loanAmount"]
-            del body["applicationDetails"]["approvedLoanAmount"]
-        response = client.post(route, params={"language": "hindi"}, json=body)
-        assert response.status_code == 422 and response.json()["status"] == "ERROR"
+    """Reject oversized schedules but print NA when neither sanction value exists."""
+    response = client.post(route, params={"language": "hindi"}, json=irregular("hindi", MAX_KFS_ROWS + 1))
+    assert response.status_code == 422 and response.json()["status"] == "ERROR"
+    body = irregular("hindi", 1)
+    del body["loanDetails"]["loanAmount"]
+    del body["applicationDetails"]["approvedLoanAmount"]
+    response = client.post(route, params={"language": "hindi"}, json=body)
+    assert "SANCTION_AMOUNT_UNAVAILABLE" in response.headers["X-KFS-Warnings"]
+    fields = json.loads(TemplateManager().paths("TW_KFS", "hindi")[1].read_bytes())["fields"]
+    with pymupdf.open(stream=read_result(response, route)) as doc:
+        for key in ("sanctioned_loan_amount", "apr_sanction"):
+            assert kfs_cell(doc, fields[key]) == "NA"
 
 
 @pytest.mark.parametrize("route", ROUTES)

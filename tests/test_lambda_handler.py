@@ -634,6 +634,34 @@ def cloudwatch(invoke, monkeypatch):
 
 
 @pytest.mark.parametrize("route", ["/generate-pdf", "/generate-pdf-base64"])
+def test_salesforce_amounts_pass_through_lambda(cloudwatch, invoke, route):
+    """Check printed values, response metadata and signed delivery of an inconsistent schedule."""
+    from services.audit import signature
+
+    cloudwatch.put_log_events.return_value = {"ResponseMetadata": {"HTTPStatusCode": 200}}
+    body = json.loads((FIXTURES / "kfs.json").read_bytes())
+    body["loanDetails"].update(emiAmount=1150, totalInterest=78, totalRepaymentAmount=1234)
+    schedule = body["repaymentSchedule"]
+    schedule["installments"][0].update(installmentNumber="09", interestAmount=100, installmentAmount=1150)
+    schedule.update(totalPrincipal="unmapped", totalInterest="unmapped", totalRepayment="unmapped",
+                    totalInstallments=17)
+    result = invoke(route, body)
+    assert result["statusCode"] == 200
+    headers = result["headers"]
+    assert "x-kfs-financial-status" not in headers and "x-kfs-warnings" not in headers
+    raw = result["body"] if route == "/generate-pdf" else json.loads(result["body"])["pdfBase64"]
+    with pymupdf.open(stream=base64.b64decode(raw, validate=True)) as pdf:
+        text = " ".join(pdf[-1].get_text().split())
+        assert "09 04/12/2026 1,000.00 1,000.00 100.00 1,150.00" in text
+        assert "1,234.00" in " ".join(p.get_text() for p in pdf)
+    record = json.loads(cloudwatch.put_log_events.call_args.kwargs["logEvents"][0]["message"])
+    mac = record.pop("event_hmac")
+    assert signature(b"h" * 32, record) == mac
+    assert record["outcome"] == "SUCCESS" and "kfs_financial_checks" not in record
+    assert "kfs_warnings" not in record
+
+
+@pytest.mark.parametrize("route", ["/generate-pdf", "/generate-pdf-base64"])
 def test_cloudwatch_refusal_and_recovery(cloudwatch, invoke, route):
     """Reject partial acceptance and clear the failed flag on a subsequent signed write."""
     from services.audit import signature
@@ -671,3 +699,49 @@ def test_cloudwatch_deadline_reserves_response_budget(cloudwatch, invoke):
     assert result["statusCode"] == 504
     assert json.loads(result["body"])["errorCode"] == "GENERATION_TIMEOUT"
     cloudwatch.put_log_events.assert_not_called()
+
+
+@pytest.mark.parametrize("route", ["/generate-pdf", "/generate-pdf-base64"])
+@pytest.mark.parametrize("failure", ["throttle", "connect", "read_timeout", "denied", "low_time"])
+def test_cloudwatch_retry_safety(cloudwatch, invoke, route, failure):
+    """Retry once after a definite rejection or failed connection, never after possible delivery."""
+    from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
+
+    context = Mock(aws_request_id="retry-check")
+    context.get_remaining_time_in_millis.return_value = 3200 if failure == "low_time" else 25000
+    if failure == "connect":
+        error = EndpointConnectionError(endpoint_url="https://example.invalid")
+    elif failure == "read_timeout":
+        error = ReadTimeoutError(endpoint_url="https://example.invalid")
+    else:
+        code = "AccessDeniedException" if failure == "denied" else "ThrottlingException"
+        error = ClientError({"Error": {"Code": code}}, "PutLogEvents")
+    cloudwatch.put_log_events.side_effect = [error, {"ResponseMetadata": {"HTTPStatusCode": 200}}]
+    payload = json.loads((FIXTURES / "kfs.json").read_bytes())
+    result = invoke(route, payload, context=context)
+    calls = cloudwatch.put_log_events.call_args_list
+    if failure in {"throttle", "connect"}:
+        assert result["statusCode"] == 200
+        assert len(calls) == 2 and calls[0] == calls[1]
+    else:
+        assert result["statusCode"] == 500 and len(calls) == 1
+        assert json.loads(result["body"])["errorCode"] == "AUDIT_WRITE_FAILED"
+        assert "pdfBase64" not in result["body"]
+
+
+@pytest.mark.parametrize("route", ["/generate-pdf", "/generate-pdf-base64"])
+def test_lambda_budget_during_pagination(cloudwatch, invoke, route):
+    """Stop a long schedule cleanly before spending the remaining audit budget."""
+    payload = json.loads((FIXTURES / "kfs.json").read_bytes())
+    schedule = payload["repaymentSchedule"]
+    row = schedule["installments"][0]
+    schedule.update(totalInstallments=121, installments=[dict(row, installmentNumber=n+1) for n in range(121)])
+    ctx = Mock(aws_request_id="mid-schedule")
+    ctx.get_remaining_time_in_millis.side_effect = [20000, 18000, 15000, 2700, 2600]
+    result = invoke(route, payload, context=ctx)
+    assert result["statusCode"] == 504
+    assert json.loads(result["body"])["errorCode"] == "GENERATION_TIMEOUT"
+    cloudwatch.put_log_events.assert_not_called()
+    assert not generation.generation_lock.locked()
+    cloudwatch.put_log_events.return_value = {"ResponseMetadata": {"HTTPStatusCode": 200}}
+    assert invoke(route, payload)["statusCode"] == 200

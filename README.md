@@ -152,7 +152,11 @@ The first area precedes Part A and the second precedes Part B. Both target the b
 
 **Send an explicit JSON boolean for new application requests.** With `true`, supply the co-applicant details and name under `coApplicant.applicant`. With `false`, the service ignores the co-applicant section. If the flag is absent, the router checks the mapped co-applicant values. This is why the joint example works without a flag. A top-level `hasCoApplicant`, `null` or the string `"false"` is invalid in a Salesforce application.
 
+Salesforce application and KFS addresses accept integer or text PIN codes. Send text to preserve leading zeros. For application checkboxes, surrounding spaces and extra spaces between words are ignored. For example, `" PURCHASE_OF_TWO_WHEELER "` marks the two-wheeler purchase option.
+
 ### How Salesforce amounts reach the PDFs
+
+Salesforce currency fields in KFS and both agreements accept plain numbers and strings with Indian or Western grouping, including `"79,000.00"`, `"1,23,456.78"` and `"123,456.78"`. A malformed grouping like `"12,34"` stays literal in KFS. An agreement currency field still requires a numeric amount.
 
 For KFS, standard T&C and Top-Up, currency is rounded to the nearest paise, with half-paise ties rounded away from zero. For example, `790.677966101694915254237288135593` prints as `790.68` and `-1.005` prints as `-1.01`. Percentage rates retain their separate precision rules. Repayment amounts and totals come from the request.
 
@@ -164,6 +168,7 @@ When two values target the same cell, the primary field wins even when it is zer
 | KFS APR | `loanDetails.annualPercentageRate` | `aprCalculation.annualPercentageRate` |
 | KFS broken-period interest | `loanDetails.brokenPeriodInterest` | `feeAndCharges.bpiCharges` |
 | KFS net disbursement | `loanDetails.netDisbursementAmount` | `feeAndCharges.netDisbursementAmount` |
+| KFS Webtop ID | `metadata.webtopId` | `applicationDetails.webtopId` |
 | Nested agreements, APR | `aprCalculation.annualPercentageRate` | `aprCalculation.calculatedAPR` |
 | Nested agreements, broken-period interest | `feeAndCharges.bpiCharges` | `loanDetails.brokenPeriodInterest` |
 | Nested agreements, Webtop ID | `metadata.webtopId` | `applicationDetails.webtopId` |
@@ -172,7 +177,25 @@ Standard T&C uses the fallback when the primary key is omitted. Explicit nulls k
 
 For a fee with separate gross and net amounts, send `amountExcludingGST` to populate the pre-tax cell. If Salesforce sends only `grossAmount`, KFS and nested Top-Up accept the request and print `NA` for the missing net amount. This also applies when gross is zero. Send an explicit net zero to print `0.00`. On standard T&C, omitting the net field preserves the original cell, while an explicit null prints `NA`. Python never subtracts tax from the gross amount to fill these cells.
 
-KFS still rejects nonzero itemized fees or a separate additional APR with no mapped field, and terms that conflict with the printed product. These errors prevent a PDF from omitting a disclosure or showing incompatible terms.
+### Salesforce TW KFS recovery rules
+
+Both PDF routes use the same field map for the `TWO_WHEELER_LOAN_KFS` Salesforce envelope. Salesforce owns the figures, totals, instalment labels and row order. Python formats each mapped cell independently. It never calculates an EMI, compares totals, derives a payment count or checks a loan against product terms. The flat internal KFS model retains its original input contract.
+
+| Input | What the PDF shows |
+|---|---|
+| Webtop ID | Use metadata first, preserving leading zeros. |
+| Amounts | Display ordinary decimal amounts with Indian digit grouping and two decimal places. Other printable text stays as supplied. |
+| Missing or blank primary amount | Use the configured fallback when available. A missing sanctioned amount in both sources prints `NA`. Nonblank primary text takes priority over an alternate number. |
+| Empty `repaymentSchedule` object or empty instalments | Print one row of `NA` cells. The schedule object is required. A supplied list must contain objects. Missing dates and monetary cells print `NA`. |
+| Instalment numbers and count | Print the supplied labels and count, including duplicates and gaps. Missing values print `NA`. The unmapped schedule summary fields `totalPrincipal`, `totalInterest` and `totalRepayment` are ignored. |
+| Dates | Format recognized dates for display as `DD/MM/YYYY`. Other printable text, including an unrecognized calendar date such as `2026-02-29`, keeps its original spelling after trimming. |
+| Additional APR, new itemized fees or multiple co-borrowers | Use numbered notes after the schedule. The first co-borrower stays in the original grid. Additional fees show supplied gross, excluding-GST and amount fields separately. Use a printable source key and an optional display label. |
+| Long borrower or co-borrower names, constitutions and addresses | Use a numbered reference when a field cannot fit. Continuation headings are in English in every edition. The adapter accepts up to 100 additional entries. Each note value is limited to 4,096 characters and all notes together to 12 pages. |
+| Wide repayment amounts | Reduce the font in the affected cell down to 6 pt if necessary. Unprintable text, cells that still overflow and documents exceeding the size limit fail without a partial PDF. |
+
+**Template scope.** The TW masters already print INR, fixed interest, monthly repayment and due day 4. These are static labels. Sending different product terms leaves that printed text unchanged. Salesforce must select a suitable template upstream.
+
+On success, the optional `X-KFS-Warnings` response header describes missing cells, fallback sources and continuation pages. Signed audit events record the same codes in `kfs_warnings`. A successful render can include incomplete or inconsistent Salesforce data.
 
 ### Send a standard T&C annexure
 
@@ -235,7 +258,7 @@ The `consent_footer` mapping repeats on every Top-Up page. It uses `customerAcce
 
 The current templates cover **Assamese, Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Tamil and Telugu**. Standard T&C, Top-Up T&C and KFS accept only these ten. For both T&C types send `metadata.PreferredLanguage`, for example `"odia"`. An English request on either PDF endpoint returns HTTP 422 with `errorCode: "UNSUPPORTED_LANGUAGE"` and no PDF. For KFS and Digital Application forms, use a query such as `?language=odia`. The application model recognizes English, but this checkout has no English application template.
 
-For KFS and Digital Application requests, the adapter also reads top-level `language`, the envelope's `language` and, for KFS, `metadata.PreferredLanguage`. All supplied non-null choices must agree after trimming and lowercasing. Omit unused language keys. Check `documentTypes.TW_KFS.availability` in `/ready` for KFS. Under `TW_APPLICATION_FORM`, use `availability` for joint forms and `applicantOnlyAvailability` for individual forms.
+For KFS and Digital Application requests, the adapter also reads top-level `language` and the envelope's `language`. Salesforce KFS also reads `metadata.PreferredLanguage` and `metadata.preferredLanguage`, ignores blank choices and accepts regional codes such as `hi`, `hi-IN` or `hi_IN` for Hindi. All language choices must resolve to one supported edition. Omit unused language keys. Check `documentTypes.TW_KFS.availability` in `/ready` for KFS. Under `TW_APPLICATION_FORM`, use `availability` for joint forms and `applicantOnlyAvailability` for individual forms.
 
 For KFS and Digital Application forms, the API also accepts a flat internal request with `formType`, `language` and `data` in the body. The query-language adapter applies to Salesforce envelopes. Keep the two formats separate.
 
@@ -288,7 +311,7 @@ flowchart TD
 
 1. **Wrong value or missing data** — Compare the fixture with the adapter and model. For example, `applicant.identityDetails.panAvailable = false` suppresses a supplied PAN. A missing field may print `NA`, stay blank or cause rejection according to the field's null policy.
 2. **Correct value, wrong position** — Find the exact edition under [templates/](templates/) and its matching layout under [config/](config/). Inspect the field source, page, rectangle, alignment and font limits. Check the other application variant separately.
-3. **Wrong schedule or disclosure** — Trace `repaymentSchedule.installments` through the KFS adapter, [shared product settings](core/kfs_product.py) and table generator. Preserve supplied financial values and row order. Check the [source priorities](#how-salesforce-amounts-reach-the-pdfs). Conflicting KFS Webtop identifiers and disclosures incompatible with the printed product terms can still be rejected. The renderer does not underwrite the loan.
+3. **Wrong schedule or disclosure** — Trace `repaymentSchedule.installments` through the KFS adapter, [shared product settings](core/kfs_product.py) and table generator. Preserve supplied financial values and row order. Check the [source priorities](#how-salesforce-amounts-reach-the-pdfs) and [recovery warnings](#salesforce-tw-kfs-recovery-rules).
 4. **Changed master or mapping** — Validate the pair and review the rendered result. A changed master needs a matching `template_sha256` in its map. An approval receipt binds both hashes to a reviewer and a timezone-aware expiry. Obtain fresh review when either file changes.
 5. **Verify** — Run the relevant tests below, generate a PDF for the affected edition, compare it with the input and inspect the page visually. Automated checks cannot establish the correctness of regional wording.
 
@@ -339,7 +362,7 @@ An audit failure withholds the PDF. If a commit succeeds but its acknowledgement
 | `GENERATION_TIMEOUT_SECONDS` | 30 | Generation watchdog deadline. If exceeded, the worker exits and the connection may close without a JSON error. |
 | `GRACEFUL_SHUTDOWN_SECONDS` | 45 | Gunicorn drain window. |
 | `MAX_REQUEST_BYTES`, `MAX_PDF_BYTES` | 1,048,576 each | Limits the input body and decoded PDF independently. Base64 JSON requires more space on the wire. |
-| `MAX_DATA_KEYS`, `MAX_KFS_ROWS` | 500, 120 | Normalized field count and maximum repayment rows. |
+| `MAX_DATA_KEYS`, `MAX_KFS_ROWS` | 500, 360 | Normalized field count and maximum repayment rows. |
 | `HEALTH_REFRESH_SECONDS` | 5 | Per-worker dependency polling interval, from 0.1 to 60 seconds. |
 | `HEALTH_PORT` | Unset | Optional Linux listener for aggregate `/health`. Docker uses 8001. |
 
@@ -386,6 +409,15 @@ python -m pytest -q -rs tests
 | Templates, layout or pagination | [Document geometry](tests/test_document_geometry.py), [KFS cycle layout](tests/test_kfs_cycle_layout.py), [document privacy](tests/test_document_privacy.py) |
 | Routes, audit or filenames | [CloudWatch](tests/test_cloudwatch_audit.py), [contract](tests/test_contract.py), [service](tests/test_service.py), [response policy](tests/test_response_policy.py) |
 | Hosting or health | [Lambda handler](tests/test_lambda_handler.py), [listener recovery](tests/test_listener_recovery.py), [refresh cadence](tests/test_refresh_cadence.py) |
+
+For a local source run without the handler and warm-runtime tests, run the regular suite and the opt-in scenarios separately.
+
+```bash
+python -m pytest -q tests --ignore=tests/test_lambda_handler.py --ignore=tests/health_stress -k 'not test_warm_refresh'
+python -m pytest -q tests/source_*.py
+```
+
+The opt-in tests check [field selection](tests/source_rules.py), [paired PDF and Base64 output](tests/source_matrix.py), [error responses](tests/source_errors.py) and [repayment pagination](tests/source_pagination.py). [Single-field changes](tests/source_mutations.py) exercise request parsing and field preparation. Those checks allow controlled client errors. Run them with `-s` to see counts by request format.
 
 [The test fixtures](tests/conftest.py) create temporary approval receipts and isolated audit storage. Those receipts apply only to tests. The full Linux process matrix runs separately in a disposable checkout as a regular user with Go and private mount namespace support.
 

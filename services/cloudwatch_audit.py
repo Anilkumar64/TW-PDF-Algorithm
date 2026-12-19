@@ -3,6 +3,7 @@
 from datetime import datetime
 import os
 import re
+from time import sleep
 
 from services.audit import canonical
 from settings import ConfigurationError
@@ -55,22 +56,33 @@ class CloudWatchAuditSink:
         ):
             raise OSError("CloudWatch audit stream unavailable.")
 
-    def write(self, event):
+    def write(self, event, *, retry_allowed=None):
         """Submit canonical signed JSON and withhold the PDF on uncertain delivery."""
         try:
             instant = datetime.fromisoformat(event["timestamp"])
             if instant.tzinfo is None or not event.get("event_hmac"):
                 raise ValueError("Invalid signed event.")
-            result = self.client.put_log_events(
+            from botocore.exceptions import ClientError, ConnectTimeoutError, EndpointConnectionError
+
+            params = dict(
                 logGroupName=self.group,
                 logStreamName=self.stream,
-                logEvents=[
-                    {
-                        "timestamp": int(instant.timestamp() * 1000),
-                        "message": canonical(event),
-                    }
-                ],
+                logEvents=[{"timestamp": int(instant.timestamp() * 1000), "message": canonical(event)}],
             )
+            try:
+                result = self.client.put_log_events(**params)
+            except (ClientError, ConnectTimeoutError, EndpointConnectionError) as exc:
+                # No retry on ambiguous delivery, access denials or partial acceptance.
+                if isinstance(exc, ClientError) and exc.response.get("Error", {}).get("Code") not in {
+                    "Throttling", "ThrottlingException", "TooManyRequestsException"
+                }:
+                    raise
+                if retry_allowed is None or not retry_allowed():
+                    raise
+                sleep(0.1)
+                if not retry_allowed():
+                    raise
+                result = self.client.put_log_events(**params)
             # HTTP 200 can still reject event zero. An ambiguous acknowledgement
             # must never cause a second, contradictory record for the same trace.
             if (

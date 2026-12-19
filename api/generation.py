@@ -27,7 +27,7 @@ from services.document_router import route_and_generate, uses_applicant_only
 from services.errors import DocumentError
 from services.health import log
 from services.s3_audit import AlreadyCommitted, S3AuditSink
-from services.timing import timed_generation
+from services.timing import render_budget, timed_generation
 from settings import TIMEOUT
 
 generation_lock = Lock()
@@ -105,6 +105,14 @@ def pipeline(request, as_json):
             if isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_+=/-]{1,100}", value):
                 event[label] = value
 
+    def retry_allowed():
+        context = request.scope.get("aws.context")
+        return (
+            context is not None
+            and context.get_remaining_time_in_millis() > 3500
+            and time.monotonic() - started + 3.5 < TIMEOUT
+        )
+
     def audit(status, code=None):
         """Record the request outcome when the worker has an audit sink."""
         if state.sink is None:
@@ -126,7 +134,11 @@ def pipeline(request, as_json):
         )
         recovering = on_lambda and remote and state.sink.failed
         try:
-            state.sink.write({**record, "event_hmac": signature(state.audit_secret, record)})
+            signed = {**record, "event_hmac": signature(state.audit_secret, record)}
+            if isinstance(state.sink, CloudWatchAuditSink) and on_lambda:
+                state.sink.write(signed, retry_allowed=retry_allowed)
+            else:
+                state.sink.write(signed)
         except AlreadyCommitted:
             raise
         except Exception:
@@ -214,15 +226,20 @@ def pipeline(request, as_json):
             event["issuance_id"] = state.sink.issuance_id(request.headers)
             check_deadline(request.scope["aws.context"], started, reserve_ms=5000)
             required_write(None)
+
+        def check_render_budget():
+            check_deadline(request.scope["aws.context"], started, reserve_ms=3000 if remote else 1000)
+
         if on_lambda:
-            check_deadline(request.scope["aws.context"], started)
+            check_render_budget()
         try:
-            manager = state.templates.current(req.formType, req.language, applicant_only)
-            (pdf, count, unmapped), stages = timed_generation(
-                route_and_generate, req, manager, applicant_only
-            )
+            with render_budget(check_render_budget if on_lambda else None):
+                manager = state.templates.current(req.formType, req.language, applicant_only)
+                (pdf, count, unmapped), stages = timed_generation(
+                    route_and_generate, req, manager, applicant_only
+                )
         except Exception as exc:
-            if not isinstance(exc, DocumentError) or exc.status >= 500:
+            if not isinstance(exc, DocumentError) or (exc.status >= 500 and exc.code != "GENERATION_TIMEOUT"):
                 state.health.record_render_failure()
             raise
         event.update(
@@ -235,6 +252,9 @@ def pipeline(request, as_json):
         event["template_sha256"], event["mapping_sha256"], event["approval_sha256"] = (
             manager.versions[req.formType, req.language, applicant_only]
         )
+        if getattr(req, "warnings", None):
+            event["kfs_warnings"] = sorted(set(req.warnings))
+            headers["X-KFS-Warnings"] = ",".join(event["kfs_warnings"])
         pdf_headers = {**headers, "X-PDF-SHA256": event["pdf_sha256"],
                        "X-Template-SHA256": event["template_sha256"],
                        "X-Mapping-SHA256": event["mapping_sha256"]}

@@ -1,3 +1,4 @@
+from core.formatting import ungroup_currency
 from models.kfs_schema import money_input
 from services.errors import DocumentError, ErrorDetail
 
@@ -46,7 +47,7 @@ def gross_fee(body, fee):
     if value is None:
         return None
     try:
-        return money_input(value)
+        return money_input(ungroup_currency(value))
     except ValueError:
         code = "INVALID_FINANCIAL_DATA"
         raise DocumentError(
@@ -65,10 +66,17 @@ def fields(obj, mapping):
 
 def joined(obj, keys, separator):
     """Join nonblank name or address components in the specified order."""
-    values = [scalar(obj, k) for k in keys.split()]
-    if any(v is not None and not isinstance(v, str) for v in values):
-        invalid("Expected text in a Salesforce name or address.")
-    return separator.join(v.strip() for v in values if v and v.strip()) or None
+    parts = []
+    for key in keys.split():
+        value = scalar(obj, key)
+        if blank(value):
+            continue
+        if key in ("postalCode", "pincode") and type(value) is int:
+            value = str(value)
+        if not isinstance(value, str):
+            invalid("Expected text in a Salesforce name or address.")
+        parts.append(value.strip())
+    return separator.join(parts) or None
 
 
 def items(obj, path, limit):

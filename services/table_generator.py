@@ -24,7 +24,7 @@ def build_schedule_rows(schedule, columns):
             value = data[key]
             if value is None:
                 cells.append("NA")
-            elif key in ("date", "installment_no"):
+            elif isinstance(value, str) or key in ("date", "installment_no"):
                 cells.append(str(value))
             else:
                 cells.append(format_currency(Decimal(value)))
@@ -39,11 +39,19 @@ def generate_table_pdf(rows, columns, *, row_height, font_size, available_height
     font_name = "Helvetica-Bold"
     widths = [c["width"] for c in columns]
     padding = [c.get("horizontal_padding", 3) for c in columns]
-    for index, row in enumerate(rows, row_offset):
-        for text, column, pad in zip(row, columns, padding):
-            if stringWidth(text, font_name, font_size) > column["width"] - 2 * pad:
-                field = f"repaymentSchedule[{index}].{column['key']}"
-                raise field_overflow(field, page, language)
+    small_cells = []
+    for i, row in enumerate(rows):
+        for j, (text, column, pad) in enumerate(zip(row, columns, padding, strict=True)):
+            if not text.isprintable() or not text.isascii():
+                raise DocumentError("INVALID_REQUEST", "Unsupported character in a repayment table cell.")
+            size = font_size
+            while stringWidth(text, font_name, size) > column["width"] - 2 * pad:
+                if size <= 6:
+                    field = f"repaymentSchedule[{row_offset + i}].{column['key']}"
+                    raise field_overflow(field, page, language)
+                size = max(6, size - 0.25)
+            if size < font_size:
+                small_cells.append(("FONTSIZE", (j, i), (j, i), size))
     style = [
         ("FONTNAME", (0, 0), (-1, -1), font_name),
         ("FONTSIZE", (0, 0), (-1, -1), font_size),
@@ -51,6 +59,7 @@ def generate_table_pdf(rows, columns, *, row_height, font_size, available_height
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("GRID", (0, 0), (-1, -1), 0.4, (0, 0, 0)),
     ]
+    style.extend(small_cells)
     for edge, pad in [("TOP", 1), ("BOTTOM", 1)]:
         style.append((edge + "PADDING", (0, 0), (-1, -1), pad))
     for i, col in enumerate(columns):

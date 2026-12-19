@@ -148,7 +148,7 @@ def test_money_type(value):
 
 
 def test_calendar_and_fee_precision():
-    """Check leap-day parsing and paise rounding without inferring a tax amount."""
+    """Keep the supplied fee untouched until display formatting."""
     assert calendar_date("29-02-2028").day == 29
     with pytest.raises(ValueError):
         calendar_date("2026/12/04")
@@ -165,7 +165,7 @@ def test_calendar_and_fee_precision():
         },
         fields,
     )
-    assert fields["other_charges"] == Decimal("423.73")
+    assert fields["other_charges"] == "423.728813559322"
     assert "total_gst" not in fields
 
 
@@ -173,7 +173,7 @@ def test_calendar_and_fee_precision():
     ({"grossAmount": 0}, None),
     ({"grossAmount": -118, "amountExcludingGST": None}, None),
     ({"grossAmount": 118, "amountExcludingGST": 0}, Decimal("0.00")),
-    ({"grossAmount": 118, "amountExcludingGST": "99.995"}, Decimal("100.00")),
+    ({"grossAmount": 118, "amountExcludingGST": "99.995"}, "99.995"),
 ])
 def test_additional_processing_fee_basis(fee, expected):
     """Preserve supplied net amounts, leaving missing net and total GST uncalculated."""

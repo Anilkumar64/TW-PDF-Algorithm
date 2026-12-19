@@ -1,4 +1,18 @@
 from decimal import Decimal
+import re
+
+
+# Ordinary decimal, Western thousands or Indian lakh/crore grouping.
+MONEY_TEXT = re.compile(
+    r"[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})(?:\.[0-9]+)?"
+)
+
+
+def ungroup_currency(value):
+    """Remove only recognized grouping separators from supplied Salesforce money."""
+    if isinstance(value, str) and "," in value and MONEY_TEXT.fullmatch(value.strip()):
+        return value.strip().replace(",", "")
+    return value
 
 
 def format_currency(value: Decimal) -> str:

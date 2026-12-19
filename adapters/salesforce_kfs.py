@@ -1,12 +1,11 @@
 import re
 from datetime import datetime
 
-from models.kfs_schema import currency_input, money_input
 from services.errors import DocumentError
 from settings import MAX_KFS_ROWS
+from adapters.kfs_values import cell_text, currency_text, resolve_amounts
 
-
-from adapters.salesforce_common import blank, invalid, get, gross_fee, scalar, fields, joined, items
+from adapters.salesforce_common import blank, invalid, get, scalar, fields, joined, items
 
 from core.kfs_product import PRODUCT
 
@@ -14,30 +13,18 @@ KFS = PRODUCT.fields
 ROW = PRODUCT.repayment_fields
 
 
-def amount(value):
-    """Convert a Salesforce amount to Decimal and translate invalid input to a financial error."""
-    try:
-        return money_input(value)
-    except ValueError:
-        raise DocumentError(
-            "INVALID_FINANCIAL_DATA", "Invalid Salesforce amount."
-        ) from None
-
-
 def to_date(value):
     """Preserve the calendar day supplied by Salesforce, including for offsets."""
     if not isinstance(value, str):
         return value
     try:
-        if re.fullmatch(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", value):
-            day = datetime.strptime(value, "%d/%m/%Y")
-        elif re.fullmatch(r"[0-9]{2}-[0-9]{2}-[0-9]{4}", value):
-            day = datetime.strptime(value, "%d-%m-%Y")
-        elif re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-            day = datetime.strptime(value, "%Y-%m-%d")
+        if re.fullmatch(r"[0-9]{1,2}([/-])[0-9]{1,2}\1[0-9]{4}", value):
+            day = datetime.strptime(value.replace("-", "/"), "%d/%m/%Y")
+        elif re.fullmatch(r"[0-9]{4}([/-])[0-9]{1,2}\1[0-9]{1,2}", value):
+            day = datetime.strptime(value.replace("/", "-"), "%Y-%m-%d")
         elif re.fullmatch(
             r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
-            r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+            r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])",
             value,
         ):
             day = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -64,39 +51,36 @@ FEE_ITEMS = (
 )
 
 
-def fee_amount(value):
-    """Apply the currency field constraints to a parsed fee."""
-    try:
-        return currency_input(value)
-    except ValueError:
-        raise DocumentError(
-            "INVALID_FINANCIAL_DATA", "Invalid Salesforce amount."
-        ) from None
-
-
-def additional_fee_disclosures(body, data):
-    """Keep gross amounts separate from net disclosures and reject unmapped charges."""
+def additional_fee_disclosures(body, data, extra=None):
+    """Keep supplied fee bases separate, including fees outside the printed grid."""
     fees = get(body, "feeAndCharges")
-    gross = gross_fee(body, "additionalProcessingFee")
+    gross = get(fees, "additionalProcessingFee.grossAmount")
     net = scalar(fees, "additionalProcessingFee.amountExcludingGST")
     for key, item in (fees or {}).items():
         if key == "additionalProcessingFee" or not isinstance(item, dict):
             continue
         if key in FEE_ITEMS:
-            gross_fee(body, key)
             continue
-        if any(
-            item.get(field) is not None and amount(item[field]) != 0
-            for field in ("grossAmount", "amountExcludingGST")
-        ):
-            raise DocumentError("UNMAPPED_DISCLOSURE", "Unmapped itemized fee.")
+        bases = {"grossAmount": "gross", "amountExcludingGST": "excluding GST"}
+        if key != "stampCharges":
+            bases["amount"] = "amount"
+        supplied = [(label, currency_text(scalar(item, name))) for name, label in bases.items()
+                    if not blank(item.get(name))]
+        if supplied:
+            if extra is None or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_ -]{0,79}", key):
+                raise DocumentError("UNMAPPED_DISCLOSURE", "Unmapped itemized fee needs a printable name.")
+            # Include the source key so two identical display labels stay distinguishable.
+            label = clean_text(scalar(item, "displayLabel"))
+            if not blank(label) and not isinstance(label, str):
+                invalid("Expected a text fee label.")
+            name = f"{label} ({key})" if label and label != key else key
+            for basis, value in supplied:
+                extra.append((f"Fee in INR ({basis})", f"{name}   {value}"))
     if gross is None and net is None:
         return
     # An explicitly empty value prints NA in this otherwise optional row.
-    data["other_charges"] = None if net is None else fee_amount(net)
+    data["other_charges"] = net
     data["additional_processing_fee_label"] = PRODUCT.additional_processing_fee_label
-    if (rate := scalar(fees, "gstRate")) is not None:
-        amount(rate)
 
 
 def malayalam_address(text, address):
@@ -116,7 +100,7 @@ def malayalam_address(text, address):
     return re.sub(prefix, r"\1, ", text, count=1, flags=re.IGNORECASE)
 
 
-def co_borrower_disclosures(body, language):
+def co_borrower_disclosures(body, language, extra=None):
     """Resolve co-borrower aliases into the fields available for the requested language."""
     parties = []
     party_keys = (
@@ -151,10 +135,15 @@ def co_borrower_disclosures(body, language):
             }
             if any(v is not None and str(v).strip() for v in values.values()):
                 parties.append(values)
-            elif person.get("accountId") or person.get("applicantId"):
-                invalid("Co-borrower details are missing for the supplied co-borrower.")
     if len(parties) > 1:
-        invalid("The KFS template has room for one co-borrower.")
+        if extra is None:
+            invalid("Additional co-borrowers need a continuation page.")
+        for index, party in enumerate(parties[1:], 2):
+            for key, value in party.items():
+                if not blank(value) and not isinstance(value, str):
+                    invalid("Expected co-borrower details as text.")
+                label = key.removeprefix("coborrower_")
+                extra.append((f"Co-borrower {index} / {label}", clean_text(value) or "NA"))
     if parties:
         return parties[0]
     if any(key in body for key in party_keys):
@@ -166,34 +155,42 @@ def co_borrower_disclosures(body, language):
     return {}
 
 
+def kfs_date(value):
+    """Format recognized calendar dates and preserve other supplied text."""
+    if blank(value):
+        return None
+    return to_date(value.strip() if isinstance(value, str) else value)
+
+
+def repayment_row(source, warnings):
+    """Map one row verbatim in the supplied order. Missing cells print NA."""
+    row = {}
+    for key, path in ROW.items():
+        value = scalar(source, path)
+        if blank(value):
+            row[key] = None
+            warnings.add("SCHEDULE_CELL_UNAVAILABLE")
+        elif key == "installment_no":
+            row[key] = cell_text(value)
+        elif key == "date":
+            row[key] = cell_text(kfs_date(value))
+        else:
+            row[key] = currency_text(value)
+    return row
+
+
 def kfs(body, trace_id, language):
-    """Check printed product terms and map Salesforce disclosures and instalments to a KFS request.
-    """
-    # These terms are fixed on the master. They do not constrain schedule rows.
-    for path, expected in (
-        ("metadata.currency", PRODUCT.terms.currency),
-        ("metadata.curr", PRODUCT.terms.currency),
-        ("repaymentSchedule.curr", PRODUCT.terms.currency),
-        ("repaymentSchedule.currency", PRODUCT.terms.currency),
-        ("loanDetails.repaymentFrequency", PRODUCT.terms.frequency),
-        ("loanDetails.interestRateType", PRODUCT.terms.rate_type),
-    ):
-        supplied = scalar(body, path)
-        if supplied is not None and (
-            not isinstance(supplied, str) or supplied.casefold() != expected.casefold()
-        ):
-            invalid("The supplied product terms differ from the printed KFS terms.")
-    due_day = scalar(body, "loanDetails.repaymentDueDay")
-    if due_day is not None and (type(due_day) is not int or due_day != PRODUCT.terms.monthly_due_day):
-        invalid("Repayment due day differs from the printed KFS cycle.")
-    additional_apr = scalar(body, "aprCalculation.additionalAnnualPercentageRate")
-    if additional_apr is not None and amount(additional_apr) != 0:
-        raise DocumentError(
-            "UNMAPPED_DISCLOSURE",
-            "The KFS mapping has no separate field for the additional fee or APR.",
-        )
+    """Resolve the Salesforce TW disclosures without changing the source payload."""
+    if not isinstance(body.get("repaymentSchedule"), dict):
+        invalid("Supply repaymentSchedule as an object.")
+    extra = []
+    warnings = set()
+    additional_apr = cell_text(scalar(body, "aprCalculation.additionalAnnualPercentageRate"))
+    if additional_apr is not None:
+        extra.append(("Additional APR (%)", additional_apr))
     data = fields(body, KFS)
-    data.update(co_borrower_disclosures(body, language))
+    resolve_amounts(body, data, warnings)
+    data.update(co_borrower_disclosures(body, language, extra))
     for field, key in (
         ("consent_ip_address", "ipAddress"),
         ("consent_mobile_number", "mobileNumber"),
@@ -202,7 +199,7 @@ def kfs(body, trace_id, language):
             value = scalar(body, "borrowerDetails." + key)
             if value is not None:
                 data[field] = value
-    additional_fee_disclosures(body, data)
+    additional_fee_disclosures(body, data, extra)
     account_name = scalar(body, "borrowerDetails.accountName")
     if not blank(account_name):
         data["borrower_name"] = account_name
@@ -221,66 +218,28 @@ def kfs(body, trace_id, language):
         )
         if address:
             data["borrower_address"] = clean_text(address)
-    # Compare identifiers as supplied. Numeric comparison would erase leading zeros.
-    alternate_id = scalar(body, "applicationDetails.webtopId")
-    if not blank(alternate_id):
-        primary_id = data.get("webtop_no")
-        if blank(primary_id):
-            data["webtop_no"] = alternate_id
-        elif type(primary_id) is not type(alternate_id) or primary_id != alternate_id:
-            invalid("Conflicting Salesforce Webtop identifiers.")
-    # Salesforce owns the figures. Each configured loan disclosure takes
-    # precedence over its older alias, including when the loan value is zero.
-    for key, path in (
-        ("sanctioned_loan_amount", "applicationDetails.approvedLoanAmount"),
-        ("annual_percentage_rate", "aprCalculation.annualPercentageRate"),
-        ("broken_period_interest", "feeAndCharges.bpiCharges"),
-        ("net_disbursed_amount", "feeAndCharges.netDisbursementAmount"),
-    ):
-        if key not in data and (value := scalar(body, path)) is not None:
-            data[key] = value
-    months = scalar(body, "loanDetails.loanTenureMonths")
+    # Identifiers are textual. Keep the digits (including leading zeros) from metadata.
+    if blank(data.get("webtop_no")):
+        data["webtop_no"] = scalar(body, "applicationDetails.webtopId")
+    months = cell_text(scalar(body, "loanDetails.loanTenureMonths"))
     if months is not None:
-        if type(months) is not int:
-            invalid("Expected a whole number of loan tenure months.")
         data["loan_term"] = f"{months} months"
-    # Preserve explicit null disclosures separately from omitted required keys.
-    for key in ("borrower_name", "sanctioned_loan_amount", "schedule_as_of_date"):
-        parent, leaf = KFS[key].split(".")
-        section = get(body, parent)
-        if isinstance(section, dict) and leaf in section:
-            data.setdefault(key, scalar(section, leaf))
-    for key in ("date_of_kfs", "schedule_as_of_date"):
-        if key in data:
-            data[key] = to_date(data[key])
-    rows = [
-        {target: scalar(row, source) for target, source in ROW.items() if source in row}
-        for row in items(body, "repaymentSchedule.installments", MAX_KFS_ROWS)
-    ]
+    data.setdefault("borrower_name", None)
+    if "date_of_kfs" in data:
+        data["date_of_kfs"] = kfs_date(data["date_of_kfs"])
+    data["schedule_as_of_date"] = kfs_date(data.get("schedule_as_of_date"))
+    if data["schedule_as_of_date"] is None:
+        warnings.add("SCHEDULE_DATE_UNAVAILABLE")
+    rows = [repayment_row(source, warnings)
+            for source in items(body, "repaymentSchedule.installments", MAX_KFS_ROWS)]
     if not rows:
-        raise DocumentError(
-            "INVALID_REPAYMENT_SCHEDULE",
-            "repaymentSchedule.installments requires at least one row.",
-        )
-    missing = [
-        f"repaymentSchedule.installments[{index}].{source} is required."
-        for index, row in enumerate(rows)
-        for key, source in ROW.items() if key not in row
-    ]
-    if missing:
-        raise DocumentError("INVALID_REPAYMENT_SCHEDULE", missing[0], errors=missing)
-    for row in rows:
-        row["date"] = to_date(row["date"])
-    # Summary fields have no separate schedule cells. Check syntax only.
-    for key in ("totalPrincipal", "totalInterest", "totalRepayment"):
-        supplied = scalar(body, "repaymentSchedule." + key)
-        if supplied is not None:
-            amount(supplied)
+        warnings.add("EMPTY_SCHEDULE")
     return {
         "requestId": body.get("requestId", trace_id),
         "recordId": scalar(body, "applicationDetails.opportunityId")
         or scalar(body, "metadata.loanApplicationId"),
-        "number_of_installments": scalar(body, "repaymentSchedule.totalInstallments"),
-        "data": data,
+        "data": {key: cell_text(value) for key, value in data.items()},
         "repaymentSchedule": rows,
+        "supplement": extra,
+        "warnings": sorted(warnings),
     }

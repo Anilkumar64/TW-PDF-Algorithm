@@ -11,8 +11,8 @@ from adapters.salesforce_common import json_type, scalar
 from adapters.salesforce_topup import ANNEXURES, ANNEXURE_SELECTORS, annexure, validate_issuance
 from core.kfs_product import PRODUCT
 from adapters.salesforce_application import APPLICATION
-from models.kfs_schema import KfsData, KfsRequest, RepaymentRow, SalesforceKfsRequest, SalesforceRepaymentRow
-from adapters.salesforce_payload import normalize, to_date
+from models.kfs_schema import KfsData, KfsRequest, RepaymentRow, SalesforceKfsRequest
+from adapters.salesforce_payload import kfs_language, normalize
 from models.schemas import GeneratePdfRequest
 from services.errors import DocumentError, ErrorDetail
 from services.template_manager import TYPES, document_languages
@@ -166,24 +166,14 @@ def kfs_row_diagnostics(body):
         return []
     issues = []
     for index, row in enumerate(rows):
+        field = f"repaymentSchedule.installments[{index}]"
         if not isinstance(row, dict):
-            field = f"repaymentSchedule.installments[{index}]"
             issues.append(ErrorDetail(f"{field} must be an object.", "OBJECT_TYPE", field))
             continue
-        values = {key: row[source] for key, source in PRODUCT.repayment_fields.items() if source in row}
-        if "date" in values:
-            values["date"] = to_date(values["date"])
-        try:
-            SalesforceRepaymentRow.model_validate(values)
-        except ValidationError as exc:
-            for error in exc.errors(include_context=False, include_url=False):
-                if error["type"] == "missing":
-                    source = PRODUCT.repayment_fields[error["loc"][0]]
-                    field = f"repaymentSchedule.installments[{index}].{source}"
-                    issues.append(ErrorDetail(f"{field} is required.", "MISSING", field))
-                else:
-                    error["loc"] = ("repaymentSchedule", index, *error["loc"])
-                    issues.append(validation_message(error, SalesforceKfsRequest, "metadata"))
+        for column in PRODUCT.repayment_fields.values():
+            if isinstance(row.get(column), (list, dict, bool)):
+                path = f"{field}.{column}"
+                issues.append(ErrorDetail(f"{path} requires text, a number or null.", "FIELD_TYPE", path))
     return issues
 
 
@@ -222,6 +212,8 @@ def validate(body, request):
         request.state.correlation = result.requestId
         validate_issuance(result)
         return result
+    if selector == "TWO_WHEELER_LOAN_KFS":
+        query_languages = [kfs_language(v) for v in query_languages if v.strip()]
     # A single-value lookup would silently discard earlier language choices.
     if len({value.strip().lower() for value in query_languages}) > 1:
         raise DocumentError(
@@ -250,7 +242,13 @@ def validate(body, request):
         raise DocumentError("UNSUPPORTED_DOCUMENT_TYPE", "Unsupported document type.")
     body["formType"] = kind.upper()
     lang = body.get("language")
-    if not isinstance(lang, str) or lang.strip().lower() not in document_languages(body["formType"]):
+    languages = document_languages(body["formType"])
+    if not isinstance(lang, str) or lang.strip().lower() not in languages:
+        if salesforce_kfs:
+            raise DocumentError("UNSUPPORTED_LANGUAGE", ErrorDetail(
+                "Choose a TW KFS language from " + ", ".join(sorted(languages)) + ".",
+                "UNSUPPORTED_LANGUAGE", "language",
+            ))
         raise DocumentError("UNSUPPORTED_LANGUAGE", "Unsupported language.")
     if len(body["data"]) > MAX_DATA_KEYS or len(body) > 16:
         raise DocumentError("REQUEST_TOO_LARGE", "Too many request fields.", 413)

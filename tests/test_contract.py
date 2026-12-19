@@ -159,23 +159,20 @@ def test_protection(client):
 @pytest.mark.parametrize(
     "code",
     [
-        "INVALID_FINANCIAL_DATA",
-        "INVALID_REPAYMENT_SCHEDULE",
+        "INVALID_REQUEST",
         "UNMAPPED_DISCLOSURE",
         "FIELD_OVERFLOW",
     ],
 )
 def test_document_rejection(client, code):
-    """Check error codes for invalid disclosures, repayment dates and field overflow."""
+    """Check shape errors, unprintable fee labels and field overflow."""
     body = payload("kfs", "hindi")
-    if code == "INVALID_FINANCIAL_DATA":
-        body["loanDetails"]["loanAmount"] = "NaN!"
-    elif code == "INVALID_REPAYMENT_SCHEDULE":
-        body["repaymentSchedule"]["installments"][0]["dueDate"] = "31/02/2027"
+    if code == "INVALID_REQUEST":
+        body["repaymentSchedule"]["installments"][0]["principalAmount"] = {"invalid": 1}
     elif code == "UNMAPPED_DISCLOSURE":
-        body["aprCalculation"]["additionalAnnualPercentageRate"] = 123
+        body["feeAndCharges"]["invalid/fee"] = {"grossAmount": 123}
     else:
-        body["borrowerDetails"]["accountName"] = "Ravi " * 400
+        body["repaymentSchedule"]["installments"][0]["interestAmount"] = 9999999999999999
     response = client.post("/generate-pdf?language=hindi", json=body)
     assert response.status_code == 422 and response.json()["errorCode"] == code
 

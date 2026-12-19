@@ -92,7 +92,7 @@ def test_calendar_preservation():
 
 @pytest.mark.parametrize(
     "value",
-    [42, {"applicantId": "fixture"}, [{"applicantName": "A"}, {"applicantName": "B"}]],
+    [42, {"applicantName": ["invalid"]}, [{"applicantName": "A"}, {"applicantName": "B"}]],
 )
 def test_party_rejection(value):
     """Reject invalid co-borrower data before mapping it to a KFS field."""

@@ -4,6 +4,7 @@ from core.formatting import format_currency
 
 from services.timing import phase
 from dataclasses import dataclass, field
+from decimal import Decimal
 import hashlib
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 import pymupdf as fitz
@@ -51,6 +52,7 @@ class Manifest:
     body_regions: list = field(default_factory=list)
     schedule_page: int = -1
     extra_pages: int = 0
+    supplement_digests: list = field(default_factory=list)
 
     def relocated(self, index):
         """Translate an original page index after inserting schedule continuation pages."""
@@ -181,8 +183,10 @@ def validate_output(
             check(
                 not doc.is_repaired
                 and not doc.needs_pass
-                and len(doc) == len(original) + manifest.extra_pages
+                and len(doc) == len(original) + manifest.extra_pages + len(manifest.supplement_digests)
             )
+            for offset, expected in enumerate(manifest.supplement_digests, len(original) + manifest.extra_pages):
+                check(digest(doc[offset]) == expected)
             for area in lender_coordinates:
                 page = doc[area.pageNumber - 1]
                 check(page.transformation_matrix == original[page.number].transformation_matrix)
@@ -192,28 +196,18 @@ def validate_output(
                 pixels = page.get_pixmap(clip=box, matrix=fitz.Matrix(2, 2), colorspace=fitz.csGRAY)
                 check(pixels.samples.count(255) == pixels.width * pixels.height)
             if schedule is not None:
-                check(len(expected_rows) == len(schedule))
+                if not schedule:
+                    check(expected_rows == [["NA"] * len(table["columns"])])
+                else:
+                    check(len(expected_rows) == len(schedule))
                 for cells, row in zip(expected_rows, schedule):
-                    check(
-                        cells[:2]
-                        == [
-                            str(row.installment_no),
-                            row.date if row.date is not None else "NA",
-                        ]
-                    )
-                    amounts = (
-                        row.outstanding_principal,
-                        row.principal,
-                        row.interest,
-                        row.total,
-                    )
-                    check(
-                        cells[2:]
-                        == [
-                            "NA" if amount is None else format_currency(amount)
-                            for amount in amounts
-                        ]
-                    )
+                    expected = [row.installment_no, row.date, row.outstanding_principal,
+                                row.principal, row.interest, row.total]
+                    check(cells == [
+                        "NA" if value is None else format_currency(value)
+                        if isinstance(value, Decimal) else str(value)
+                        for value in expected
+                    ])
             if expected_rows:
                 verify_schedule_geometry(doc, original, manifest, table)
             written = {e.key for e in manifest.entries}

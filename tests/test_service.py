@@ -207,7 +207,7 @@ def test_kfs_field_errors_use_salesforce_paths(client):
                        ("interestRate", "loanDetails.interestRate")]:
         section = row if key == "dueDate" else body["loanDetails"]
         old = section[key]
-        section[key] = "private-value"
+        section[key] = ["private-value"]
         response = client.post("/generate-pdf?language=hindi", json=body)
         assert response.status_code == 422
         assert field in response.json()["message"]
@@ -215,7 +215,8 @@ def test_kfs_field_errors_use_salesforce_paths(client):
         section[key] = old
     del row["interestAmount"]
     response = client.post("/generate-pdf?language=hindi", json=body)
-    assert "repaymentSchedule.installments[0].interestAmount is required" in response.json()["message"]
+    assert response.status_code == 200
+    assert "SCHEDULE_CELL_UNAVAILABLE" in response.headers["X-KFS-Warnings"]
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -261,20 +262,21 @@ def test_multiple_syntax_and_application_errors(client):
 
 
 def test_multiple_missing_kfs_cells(client):
-    """Report multiple missing repayment cells in a single response."""
+    """Keep a placeholder for each missing repayment cell."""
     body = payload("kfs", "hindi")
     row = body["repaymentSchedule"]["installments"][0]
     del row["dueDate"], row["interestAmount"]
     response = client.post("/generate-pdf?language=hindi", json=body)
-    assert response.status_code == 422
-    assert len(response.json()["errors"]) == 2
+    assert response.status_code == 200
+    with pymupdf.open(stream=response.content) as doc:
+        assert "1 NA 1,000.00 1,000.00 NA 1,010.00" in " ".join(doc[-1].get_text().split())
 
 
 def test_multiple_kfs_schema_errors(client):
     """Collect independent KFS validation errors for one request."""
     body = payload("kfs", "hindi")
     row = body["repaymentSchedule"]["installments"][0]
-    row.update(dueDate="private-date", interestAmount="private-interest")
+    row.update(dueDate=["private-date"], interestAmount={"value": "private-interest"})
     response = client.post("/generate-pdf?language=hindi", json=body)
     assert response.status_code == 422
     errors = response.json()["errors"]
@@ -355,17 +357,21 @@ def test_download_filename_and_audited_variant(client, kind, label, variant, end
     assert signature(main.app.state.audit_secret, event) == mac
 
 
-@pytest.mark.parametrize("kind,field", [("single", "applicant_name"), ("kfs", "borrower_name")])
+@pytest.mark.parametrize("kind,field", [("single", "applicant_name"), ("kfs", "kfs_continuation")])
 def test_overflow_location(client, kind, field):
     """Identify the overflowing field and its page without disclosing its contents."""
     body = payload(kind, "hindi")
     person = body["applicant"] if kind == "single" else body["borrowerDetails"]
-    person["fullName" if kind == "single" else "accountName"] = "PrivateName " * 200
+    if kind == "single":
+        person["fullName"] = "PrivateName " * 200
+    else:
+        # A shaped token cannot be broken in the middle of a grapheme cluster.
+        person["accountName"] = "PrivateName" + "क" * 200
     response = client.post("/generate-pdf?language=hindi", json=body)
     assert response.status_code == 422
     detail = response.json()["errorDetails"][0]
     assert (detail["code"], detail["field"], detail["page"], detail["language"]) == (
-        "FIELD_OVERFLOW", field, 1, "hindi")
+        "FIELD_OVERFLOW", field, 1 if kind == "single" else 7, "hindi")
     assert "PrivateName" not in response.text
 
 

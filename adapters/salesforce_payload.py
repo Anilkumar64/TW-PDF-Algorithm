@@ -1,7 +1,22 @@
-from services.errors import DocumentError
+from services.errors import DocumentError, ErrorDetail
 from adapters.salesforce_common import scalar, invalid
 from adapters.salesforce_application import application
 from adapters.salesforce_kfs import kfs, clean_text as clean_text, to_date as to_date
+
+
+_LANGUAGE_CODES = {
+    "hi": "hindi", "as": "assamese", "bn": "bengali", "gu": "gujarati",
+    "kn": "kannada", "ml": "malayalam", "mr": "marathi", "or": "odia",
+    "ta": "tamil", "te": "telugu", "oriya": "odia",
+}
+
+
+def kfs_language(value):
+    """Resolve regional Salesforce codes without substituting an unrelated language."""
+    if not isinstance(value, str):
+        raise DocumentError("UNSUPPORTED_LANGUAGE", "Expected a text KFS language.")
+    value = value.strip().lower().replace("_", "-").removesuffix("-in")
+    return _LANGUAGE_CODES.get(value, value)
 
 
 def normalize(body, query_language, trace_id):
@@ -32,13 +47,20 @@ def normalize(body, query_language, trace_id):
         )
         if v is not None
     ]
+    if is_kfs:
+        alternate = scalar(body, "metadata.preferredLanguage")
+        if alternate is not None:
+            languages.append(alternate)
+        languages = [kfs_language(v) for v in languages if not isinstance(v, str) or v.strip()]
     if (
         not languages
         or any(not isinstance(v, str) for v in languages)
         or len({v.strip().lower() for v in languages}) != 1
     ):
         raise DocumentError(
-            "UNSUPPORTED_LANGUAGE", "Supply one requested PDF language."
+            "UNSUPPORTED_LANGUAGE",
+            ErrorDetail("Supply one matching language in the query and request body.",
+                        "UNSUPPORTED_LANGUAGE", "language"),
         )
     result = (
         kfs(body, trace_id, languages[0].strip().lower())

@@ -1,7 +1,7 @@
 import pymupdf
 from adapters.salesforce_topup import AnnexureRequest
 from services.topup_filler import fill_annexure
-from models.kfs_schema import KfsRequest
+from models.kfs_schema import KfsEnvelope
 from services.kfs_filler import fill_kfs
 from services.pdf_filler import fill_pdf
 from services.errors import DocumentError
@@ -24,7 +24,7 @@ def route_and_generate(req, templates, applicant_only=None):
     try:
         if isinstance(req, AnnexureRequest):
             return fill_annexure(req, templates)
-        if isinstance(req, KfsRequest):
+        if isinstance(req, KfsEnvelope):
             return fill_kfs(req, templates)
         if req.formType != "TW_APPLICATION_FORM":
             raise DocumentError(
